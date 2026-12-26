@@ -398,7 +398,7 @@
 <string name="backup_error_unknown">неизвестная ошибка</string>
 <string name="storage_title">Хранилище</string>
 <string name="storage_cache">Кеш</string>
-<string name="storage_cache_desc">Обложки, кеш текста PDF и временные файлы; можно безопасно очистить</string>
+<string name="storage_cache_desc">Временные файлы и кеш текста PDF; можно безопасно очистить</string>
 <string name="storage_books">Книги</string>
 <string name="storage_books_desc">Копии книг, сохранённые приложением. Удалить можно только копии, источник которых всё ещё доступен.</string>
 <string name="storage_user_data">Пользовательские данные</string>
@@ -407,6 +407,7 @@
 <string name="storage_clear_cache_confirm">Удалить кеш-файлы и кеш текста PDF? Они восстановятся при необходимости.</string>
 <string name="storage_clear_books">Удалить восстанавливаемые копии</string>
 <string name="storage_clear_books_confirm">Удалить копии книг, источник которых всё ещё доступен? Их можно снова открыть из источника позже.</string>
+<string name="books_not_added">Книги не добавлены (уже в библиотеке или ошибка)</string>
     <string name="reading_time_option">Оставшееся время чтения</string>
     <string name="auto_reading_pace">Определять скорость автоматически</string>
     <string name="auto_reading_pace_desc">Пока данных недостаточно, используется выбранная скорость</string>

@@ -27,6 +27,9 @@ interface PdfPageTextDao {
     @Query("DELETE FROM PdfPageTextEntity")
     suspend fun deleteAll()
 
+    @Query("SELECT COALESCE(SUM(LENGTH(CAST(`text` AS BLOB))), 0) FROM PdfPageTextEntity")
+    suspend fun totalTextBytes(): Long
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPages(pages: List<PdfPageTextEntity>)
 

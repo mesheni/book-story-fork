@@ -75,10 +75,24 @@ class SafBackupFolderStore @Inject constructor(
         try {
             val output = resolver.openOutputStream(documentUri, "w") ?: error("Unable to open backup file")
             output.buffered().use { stream -> write(stream) }
-            documentUri.toString()
+            DocumentsContract.getDocumentId(documentUri)
         } catch (e: Throwable) {
             runCatching { DocumentsContract.deleteDocument(resolver, documentUri) }
             throw e
+        }
+    }
+
+    /**
+     * Accepts a raw document id (as returned by [write] or [list]) or a full
+     * document URI. This prevents a full document URI being rebuilt as a
+     * document id when validating or deleting the just-written archive.
+     */
+    private fun resolveDocumentUri(treeUri: Uri, documentReference: String): Uri {
+        val parsed = Uri.parse(documentReference)
+        return if (parsed.scheme == "content" || parsed.scheme == "file") {
+            parsed
+        } else {
+            DocumentsContract.buildDocumentUriUsingTree(treeUri, documentReference)
         }
     }
 
@@ -88,14 +102,14 @@ class SafBackupFolderStore @Inject constructor(
         read: suspend (java.io.InputStream) -> Unit
     ) = withContext(Dispatchers.IO) {
         val treeUri = Uri.parse(folderUri)
-        val documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
+        val documentUri = resolveDocumentUri(treeUri, documentId)
         val input = resolver.openInputStream(documentUri) ?: error("Unable to open backup file")
         input.buffered().use { stream -> read(stream) }
     }
 
     override suspend fun delete(folderUri: String, documentId: String): Unit = withContext(Dispatchers.IO) {
         val treeUri = Uri.parse(folderUri)
-        val documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
+        val documentUri = resolveDocumentUri(treeUri, documentId)
         DocumentsContract.deleteDocument(resolver, documentUri)
         Unit
     }

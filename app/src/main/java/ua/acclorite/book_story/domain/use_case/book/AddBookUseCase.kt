@@ -24,6 +24,20 @@ sealed interface AddBookOutcome {
     data class Failed(val reason: String?) : AddBookOutcome
 }
 
+data class AddBookSummary(
+    val addedCount: Int,
+    val duplicateCount: Int,
+    val failedCount: Int
+) {
+    val hasAdded: Boolean get() = addedCount > 0
+}
+
+fun summarizeAddOutcomes(outcomes: List<AddBookOutcome>): AddBookSummary = AddBookSummary(
+    addedCount = outcomes.count { it is AddBookOutcome.Added },
+    duplicateCount = outcomes.count { it is AddBookOutcome.Duplicate },
+    failedCount = outcomes.count { it is AddBookOutcome.Failed }
+)
+
 class AddBookUseCase @Inject constructor(
     private val bookRepository: BookRepository,
     private val coverImageHandler: CoverImageHandler

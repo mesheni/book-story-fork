@@ -76,6 +76,40 @@ class BackupRetentionTest {
     }
 
     @Test
+    fun retentionPrefersSuffixAndProtectedNewArchiveOverNames() {
+        val base = "bookstory-backup-20270115-080000.zip"
+        val suffixed = "bookstory-backup-20270115-080000-1.zip"
+        // Same second: "-1" suffix is newer than the base archive.
+        assertEquals(
+            listOf(base),
+            retentionDeleteCandidates(listOf(base, suffixed), keepCount = 1)
+        )
+        // The just-written archive must survive even when it sorts older.
+        assertEquals(
+            listOf(base),
+            retentionDeleteCandidates(listOf(base, suffixed), keepCount = 1, protectedName = suffixed)
+        )
+        val newerOld = "bookstory-backup-20280115-080000.zip"
+        val protectedRollback = "bookstory-backup-20260115-080000.zip"
+        assertEquals(
+            listOf(newerOld),
+            retentionDeleteCandidates(
+                listOf(newerOld, protectedRollback),
+                keepCount = 1,
+                protectedName = protectedRollback
+            )
+        )
+        assertEquals(
+            listOf("bookstory-backup-20270116-080000.zip"),
+            retentionDeleteCandidates(
+                listOf(base, "bookstory-backup-20270116-080000.zip", "bookstory-backup-20270117-080000.zip"),
+                keepCount = 2,
+                protectedName = base
+            )
+        )
+    }
+
+    @Test
     fun choosesNextFreeArchiveName() {
         val base = backupArchiveName(1_800_000_000_000L, ZoneOffset.UTC)
         assertEquals(

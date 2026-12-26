@@ -9,6 +9,7 @@ package ua.acclorite.book_story.domain.use_case.book
 import android.net.Uri
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import ua.acclorite.book_story.core.CoverImage
@@ -116,6 +117,23 @@ class AddBookUseCaseTest {
 
         assertEquals(AddBookOutcome.Added, useCase(book(title = "Legacy", hash = null), null))
         assertEquals(1, repository.added.size)
+    }
+
+    @Test
+    fun summarizesAddOutcomesForFeedback() {
+        val summary = summarizeAddOutcomes(
+            listOf(
+                AddBookOutcome.Added,
+                AddBookOutcome.Duplicate(5),
+                AddBookOutcome.Failed("disk full"),
+                AddBookOutcome.Added
+            )
+        )
+        assertEquals(2, summary.addedCount)
+        assertEquals(1, summary.duplicateCount)
+        assertEquals(1, summary.failedCount)
+        assertTrue(summary.hasAdded)
+        assertFalse(summarizeAddOutcomes(listOf(AddBookOutcome.Duplicate(1))).hasAdded)
     }
 
     @Test

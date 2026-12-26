@@ -28,6 +28,7 @@ import ua.acclorite.book_story.R
 import ua.acclorite.book_story.core.ui.UIText
 import ua.acclorite.book_story.domain.model.file.File
 import ua.acclorite.book_story.domain.use_case.book.AddBookUseCase
+import ua.acclorite.book_story.domain.use_case.book.summarizeAddOutcomes
 import ua.acclorite.book_story.domain.use_case.file_system.GetBookFromFileUseCase
 import ua.acclorite.book_story.domain.use_case.file_system.GetFilesUseCase
 import ua.acclorite.book_story.presentation.browse.model.NullableBook
@@ -313,21 +314,28 @@ class BrowseModel @Inject constructor(
 
                 is BrowseEvent.OnActionAddDialog -> {
                     withContext(Dispatchers.Default) {
-                        _state.value.selectedBooksAddDialog.mapNotNull {
+                        val selectedBooks = _state.value.selectedBooksAddDialog.mapNotNull {
                             if (it.data is NullableBook.NotNull && it.selected) return@mapNotNull it.data
                             return@mapNotNull null
-                        }.ifEmpty { return@withContext }.forEach { nullableBook ->
+                        }
+                        if (selectedBooks.isEmpty()) return@withContext
+
+                        val outcomes = selectedBooks.map { nullableBook ->
                             addBookUseCase(
                                 nullableBook.book,
                                 nullableBook.coverImage
                             )
                         }
+                        val summary = summarizeAddOutcomes(outcomes)
 
-                        LibraryScreen.refreshListChannel.trySend(0)
-                        LibraryScreen.scrollToPageCompositionChannel.trySend(0)
-
-                        _effects.emit(BrowseEffect.OnNavigateToLibrary)
-                        _effects.emit(BrowseEffect.OnBooksAdded)
+                        if (summary.hasAdded) {
+                            LibraryScreen.refreshListChannel.trySend(0)
+                            LibraryScreen.scrollToPageCompositionChannel.trySend(0)
+                            _effects.emit(BrowseEffect.OnNavigateToLibrary)
+                            _effects.emit(BrowseEffect.OnBooksAdded)
+                        } else {
+                            _effects.emit(BrowseEffect.OnBooksNotAdded)
+                        }
 
                         _state.update {
                             it.copy(

@@ -8,6 +8,7 @@ package ua.acclorite.book_story.data.backup
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.ZoneId
@@ -44,7 +45,11 @@ class AutoBackupRunner @Inject constructor(
         if (!accessible) return@withContext fail(BackupErrors.ACCESS_REVOKED)
 
         runCatching { tempDirectory.mkdirs() }
-        val temporary = File(tempDirectory, "auto-backup-$now.zip.tmp")
+        val temporary = try {
+            File.createTempFile("auto-backup-", ".zip.tmp", tempDirectory)
+        } catch (_: Exception) {
+            File(tempDirectory, "auto-backup-$now-${Thread.currentThread().id}.tmp")
+        }
         var stage = BackupErrors.EXPORT_FAILED
         var createdDocumentId: String? = null
 
@@ -74,15 +79,25 @@ class AutoBackupRunner @Inject constructor(
 
             stage = BackupErrors.WRITE_FAILED
             val entries = folders.list(config.folderUri).associateBy { it.name }
-            retentionDeleteCandidates(entries.keys.toList(), config.keepCount).forEach { name ->
-                entries[name]?.let { entry ->
-                    runCatching { folders.delete(config.folderUri, entry.documentId) }
-                }
-            }
+            // The new archive is verified and accepted. Cleanup failures below
+            // must not delete it; they are still reported as a failure.
             createdDocumentId = null
+            retentionDeleteCandidates(
+                names = entries.keys.toList(),
+                keepCount = config.keepCount,
+                protectedName = archiveName
+            ).forEach { name ->
+                entries[name]?.let { entry -> folders.delete(config.folderUri, entry.documentId) }
+            }
             status.recordSuccess(now)
             AutoBackupOutcome.Success(archiveName)
         } catch (e: CancellationException) {
+            withContext(NonCancellable) {
+                createdDocumentId?.let { id ->
+                    runCatching { folders.delete(config.folderUri, id) }
+                }
+                temporary.delete()
+            }
             throw e
         } catch (e: Throwable) {
             createdDocumentId?.let { id ->

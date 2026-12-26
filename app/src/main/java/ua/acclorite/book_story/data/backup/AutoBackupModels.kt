@@ -43,6 +43,8 @@ data class BackupFolderEntry(
 
 interface BackupFolderStore {
     suspend fun hasAccess(folderUri: String): Boolean
+
+    /** Each [BackupFolderEntry.documentId] is a raw SAF document id (not a full URI). */
     suspend fun list(folderUri: String): List<BackupFolderEntry>
     suspend fun write(
         folderUri: String,

@@ -52,21 +52,10 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="content" />
                 <data android:scheme="file" />
-                <data android:mimeType="application/pdf" />
-                <data android:mimeType="application/x-pdf" />
-                <data android:mimeType="application/epub+zip" />
-                <data android:mimeType="application/x-fictionbook+xml" />
-                <data android:mimeType="application/x-fictionbook" />
-                <data android:mimeType="text/x-fictionbook" />
-                <data android:mimeType="application/fb2" />
-                <data android:mimeType="application/zip" />
-                <data android:mimeType="application/x-zip-compressed" />
-                <data android:mimeType="text/plain" />
-                <data android:mimeType="text/markdown" />
-                <data android:mimeType="text/x-markdown" />
-                <data android:mimeType="text/html" />
-                <data android:mimeType="application/xhtml+xml" />
-                <data android:mimeType="application/octet-stream" />
+                <!-- Any MIME type: providers often send generic or wrong types for
+                     book files. ExternalPdfModel validates extension/magic bytes
+                     and shows an error for unsupported content. -->
+                <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
 

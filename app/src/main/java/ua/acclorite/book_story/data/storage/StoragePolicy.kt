@@ -53,6 +53,9 @@ fun isDurableSourceAccessible(
     return sourceUri.startsWith("file:") && canReadFile(sourceUri)
 }
 
+fun cacheUsageBytes(diskCacheBytes: Long, pdfTextCacheBytes: Long): Long =
+    diskCacheBytes.coerceAtLeast(0L) + pdfTextCacheBytes.coerceAtLeast(0L)
+
 fun formatStorageSize(bytes: Long): String {
     val safe = bytes.coerceAtLeast(0L)
     if (safe < 1024L) return "$safe B"

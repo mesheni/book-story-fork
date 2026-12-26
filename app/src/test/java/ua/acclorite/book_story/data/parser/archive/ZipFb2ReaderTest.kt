@@ -17,6 +17,7 @@ import ua.acclorite.book_story.data.parser.file.Fb2ZipFileParser
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -41,7 +42,13 @@ class ZipFb2ReaderTest {
         val file = File.createTempFile("book", ".fb2.zip", temp.root)
         ZipOutputStream(FileOutputStream(file)).use { zip ->
             entries.forEach { (name, bytes) ->
-                zip.putNextEntry(ZipEntry(name))
+                val entry = ZipEntry(name).apply {
+                    method = ZipEntry.STORED
+                    size = bytes.size.toLong()
+                    compressedSize = bytes.size.toLong()
+                    crc = CRC32().also { it.update(bytes) }.value
+                }
+                zip.putNextEntry(entry)
                 if (!name.endsWith("/")) zip.write(bytes)
                 zip.closeEntry()
             }
@@ -86,6 +93,33 @@ class ZipFb2ReaderTest {
         assertThrows(Exception::class.java) { ZipFb2Reader.readFb2Entries(truncated) }
         assertThrows(Exception::class.java) {
             Fb2ZipFileParser(Fb2MetadataParser()).parseArchive(truncated, "/lib/corrupt.fb2.zip")
+        }
+    }
+
+    @Test
+    fun rejectsCorruptedPayloadByte() {
+        val content = fb2("Преступление и наказание").toByteArray()
+        val file = zipFile(listOf("crime.fb2" to content))
+        val bytes = file.readBytes()
+        val marker = "<body>".toByteArray()
+        val index = (0..bytes.size - marker.size).first { start ->
+            marker.indices.all { bytes[start + it] == marker[it] }
+        }
+        bytes[index + 1] = (bytes[index + 1].toInt() xor 1).toByte()
+        file.writeBytes(bytes)
+        assertThrows(Exception::class.java) { ZipFb2Reader.readFb2Entries(file) }
+    }
+
+    @Test
+    fun streamingEntryReadVerifiesCrcAndPerEntryLimit() {
+        val bytes = "hello".toByteArray()
+        val crc = CRC32().also { it.update(bytes) }.value
+        assertEquals("hello", String(readFb2EntryBytes(ByteArrayInputStream(bytes), crc, maxBytes = 16)))
+        assertThrows(IllegalArgumentException::class.java) {
+            readFb2EntryBytes(ByteArrayInputStream(bytes), crc + 1, maxBytes = 16)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            readFb2EntryBytes(ByteArrayInputStream(bytes), crc, maxBytes = 4)
         }
     }
 

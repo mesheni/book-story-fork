@@ -38,6 +38,11 @@ fun BrowseEffects(effects: SharedFlow<BrowseEffect>, focusRequester: FocusReques
                         .showToast(context = context)
                 }
 
+                is BrowseEffect.OnBooksNotAdded -> {
+                    context.getString(R.string.books_not_added)
+                        .showToast(context = context)
+                }
+
                 is BrowseEffect.OnNavigateToLibrary -> {
                     navigator.push(LibraryScreen, saveInBackStack = false)
                 }

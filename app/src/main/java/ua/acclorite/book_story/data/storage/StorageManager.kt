@@ -34,7 +34,10 @@ class StorageManager @Inject constructor(
             .orEmpty()
 
         StorageUsage(
-            cacheBytes = directoryBytes(application.cacheDir),
+            cacheBytes = cacheUsageBytes(
+                diskCacheBytes = directoryBytes(application.cacheDir),
+                pdfTextCacheBytes = database.pdfPageTextDao.totalTextBytes()
+            ),
             bookCopyBytes = directoryBytes(externalDir) + directoryBytes(restoredDir),
             removableBookCopyBytes = removableBookCopyBytes(snapshotEntries) { uri -> hasDurableSourceAccess(uri) },
             userDataBytes = databaseBytes() +

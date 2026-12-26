@@ -14,6 +14,8 @@ sealed class BrowseEffect {
 
     data object OnBooksAdded : BrowseEffect()
 
+    data object OnBooksNotAdded : BrowseEffect()
+
     data object OnNavigateToLibrary : BrowseEffect()
 
     data class OnUpdatePinnedPaths(

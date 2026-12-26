@@ -80,6 +80,13 @@ class StoragePolicyTest {
     }
 
     @Test
+    fun combinedCacheBytesIncludePdfTextCache() {
+        assertEquals(150L, cacheUsageBytes(100L, 50L))
+        assertEquals(100L, cacheUsageBytes(100L, -5L))
+        assertEquals(0L, cacheUsageBytes(-1L, -1L))
+    }
+
+    @Test
     fun formatsSizesForDisplay() {
         assertEquals("0 B", formatStorageSize(0))
         assertEquals("512 B", formatStorageSize(512))

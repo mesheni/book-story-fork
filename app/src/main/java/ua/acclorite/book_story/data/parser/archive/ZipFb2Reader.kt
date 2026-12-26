@@ -8,6 +8,8 @@ package ua.acclorite.book_story.data.parser.archive
 
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
+import java.util.zip.CRC32
 import java.util.zip.ZipFile
 
 private const val MAX_ENTRIES = 1_000
@@ -18,6 +20,34 @@ data class Fb2ArchiveEntry(
     val name: String,
     val bytes: ByteArray
 )
+
+/**
+ * Reads a single entry stream while enforcing [maxBytes] during the read and
+ * verifying the entry CRC against the ZIP central directory.
+ */
+internal fun readFb2EntryBytes(
+    input: InputStream,
+    expectedCrc: Long,
+    maxBytes: Long
+): ByteArray {
+    require(maxBytes > 0L)
+    val output = ByteArrayOutputStream()
+    val crc = CRC32()
+    val buffer = ByteArray(8192)
+    var total = 0L
+    while (true) {
+        val count = input.read(buffer)
+        if (count < 0) break
+        total += count
+        require(total <= maxBytes) { "Archive entry is too large" }
+        output.write(buffer, 0, count)
+        crc.update(buffer, 0, count)
+    }
+    if (expectedCrc >= 0L) {
+        require(crc.value == expectedCrc) { "Archive entry CRC mismatch" }
+    }
+    return output.toByteArray()
+}
 
 /**
  * Reads every `.fb2` entry from a ZIP archive. The whole archive is rejected
@@ -40,19 +70,13 @@ object ZipFb2Reader {
                 if (entry.isDirectory || !name.endsWith(".fb2", ignoreCase = true)) continue
 
                 require(entry.size <= MAX_ENTRY_BYTES) { "Archive entry is too large: $name" }
-                val output = ByteArrayOutputStream()
-                zip.getInputStream(entry).use { input ->
-                    val buffer = ByteArray(8192)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        totalBytes += read
-                        require(totalBytes <= MAX_TOTAL_BYTES) { "Archive is too large" }
-                        output.write(buffer, 0, read)
-                    }
+                val bytes = zip.getInputStream(entry).use { input ->
+                    readFb2EntryBytes(input, expectedCrc = entry.crc, maxBytes = MAX_ENTRY_BYTES)
                 }
-                require(output.size() > 0) { "Empty FB2 entry: $name" }
-                entries.add(Fb2ArchiveEntry(name = name, bytes = output.toByteArray()))
+                require(bytes.isNotEmpty()) { "Empty FB2 entry: $name" }
+                totalBytes += bytes.size
+                require(totalBytes <= MAX_TOTAL_BYTES) { "Archive is too large" }
+                entries.add(Fb2ArchiveEntry(name = name, bytes = bytes))
             }
         }
         require(entries.isNotEmpty()) { "No FB2 files in archive" }
