@@ -6,10 +6,7 @@
 
 package ua.acclorite.book_story.domain.service
 
-import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -22,16 +19,22 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
+import javax.inject.Qualifier
 import javax.inject.Singleton
 
 private const val IDLE_TIMEOUT_MILLIS = 120_000L
 private const val CHECKPOINT_INTERVAL_MILLIS = 15_000L
 
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class ReadingSessionTrackerScope
+
 @Singleton
 class ReadingSessionTracker @Inject constructor(
-    private val repository: ReadingStatisticsRepository
+    private val repository: ReadingStatisticsRepository,
+    private val clock: ReadingClock,
+    @ReadingSessionTrackerScope private val scope: CoroutineScope
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
     private var book: Book? = null
     private var sessionId: String? = null
@@ -45,6 +48,7 @@ class ReadingSessionTracker @Inject constructor(
     private var lastActivityElapsed = 0L
     private var lastCheckpointElapsed = 0L
     private var lastWallTime = 0L
+    private var sessionZone: ZoneId? = null
     private val dayDurations = mutableMapOf<Long, Long>()
     private val dayStarts = mutableMapOf<Long, Long>()
 
@@ -64,15 +68,7 @@ class ReadingSessionTracker @Inject constructor(
                 checkpointLocked()
                 readerStarted = false
             } else if (!previousEnabled && foreground && readerReady) {
-                readerStarted = true
-                sessionId = UUID.randomUUID().toString()
-                startProgress = endProgress
-                dayDurations.clear()
-                dayStarts.clear()
-                val now = SystemClock.elapsedRealtime()
-                lastActivityElapsed = now
-                lastCheckpointElapsed = now
-                lastWallTime = System.currentTimeMillis()
+                startNewSessionLocked()
             }
             this.enabled = enabled
             return@withLock
@@ -88,17 +84,18 @@ class ReadingSessionTracker @Inject constructor(
         startProgress = progressFor(book)
         endProgress = startProgress
         sessionId = UUID.randomUUID().toString()
-        val now = SystemClock.elapsedRealtime()
+        val now = clock.elapsedRealtime()
         lastActivityElapsed = now
         lastCheckpointElapsed = now
-        lastWallTime = System.currentTimeMillis()
+        lastWallTime = clock.currentTimeMillis()
+        sessionZone = clock.zoneId()
     }
 
     suspend fun setForeground(isForeground: Boolean) = mutex.withLock {
         if (foreground == isForeground) return@withLock
         if (!isForeground) checkpointLocked()
         foreground = isForeground
-        val now = SystemClock.elapsedRealtime()
+        val now = clock.elapsedRealtime()
         if (!isForeground && readerStarted) {
             readerStarted = false
             sessionId = null
@@ -109,52 +106,31 @@ class ReadingSessionTracker @Inject constructor(
         if (
             isForeground && readerReady && book != null && enabled && !readerStarted
         ) {
-            readerStarted = true
-            sessionId = UUID.randomUUID().toString()
-            startProgress = endProgress
-            dayDurations.clear()
-            dayStarts.clear()
-            lastActivityElapsed = now
-            lastCheckpointElapsed = now
-            lastWallTime = System.currentTimeMillis()
+            startNewSessionLocked()
         }
     }
 
     suspend fun activity(progress: Float? = null) = mutex.withLock {
         if (book == null || !readerReady || !enabled || !foreground) return@withLock
         if (!readerStarted) {
-            readerStarted = true
-            sessionId = UUID.randomUUID().toString()
-            dayDurations.clear()
-            dayStarts.clear()
-            startProgress = endProgress
-            val now = SystemClock.elapsedRealtime()
-            lastActivityElapsed = now
-            lastCheckpointElapsed = now
-            lastWallTime = System.currentTimeMillis()
+            startNewSessionLocked()
         }
         checkpointLocked()
         if (progress != null && progress.isFinite()) endProgress = progress.coerceIn(0f, 1f)
-        lastActivityElapsed = SystemClock.elapsedRealtime()
+        lastActivityElapsed = clock.elapsedRealtime()
         lastCheckpointElapsed = lastActivityElapsed
-        lastWallTime = System.currentTimeMillis()
+        lastWallTime = clock.currentTimeMillis()
     }
 
     suspend fun setEnabled(enabled: Boolean) = mutex.withLock {
         val wasEnabled = this.enabled
         checkpointLocked()
         this.enabled = enabled
-        val now = SystemClock.elapsedRealtime()
+        val now = clock.elapsedRealtime()
         lastCheckpointElapsed = now
-        lastWallTime = System.currentTimeMillis()
+        lastWallTime = clock.currentTimeMillis()
         if (enabled && !wasEnabled && foreground && readerReady && book != null) {
-            readerStarted = true
-            sessionId = UUID.randomUUID().toString()
-            dayDurations.clear()
-            dayStarts.clear()
-            startProgress = endProgress
-            lastActivityElapsed = now
-            lastWallTime = System.currentTimeMillis()
+            startNewSessionLocked()
         } else if (!enabled) {
             readerStarted = false
             sessionId = null
@@ -171,21 +147,31 @@ class ReadingSessionTracker @Inject constructor(
     suspend fun clearStatistics() = mutex.withLock {
         repository.clear()
         if (book != null && readerStarted) {
-            sessionId = UUID.randomUUID().toString()
-            dayDurations.clear()
-            dayStarts.clear()
-            val now = SystemClock.elapsedRealtime()
-            lastActivityElapsed = now
-            lastCheckpointElapsed = now
-            lastWallTime = System.currentTimeMillis()
-            startProgress = endProgress
+            startNewSessionLocked()
         }
+    }
+
+    /**
+     * Creates a fresh session segment, pinning the current time zone for it so
+     * subsequent zone changes cannot split one session across conflicting days.
+     */
+    private fun startNewSessionLocked() {
+        readerStarted = true
+        sessionId = UUID.randomUUID().toString()
+        dayDurations.clear()
+        dayStarts.clear()
+        startProgress = endProgress
+        val now = clock.elapsedRealtime()
+        lastActivityElapsed = now
+        lastCheckpointElapsed = now
+        lastWallTime = clock.currentTimeMillis()
+        sessionZone = clock.zoneId()
     }
 
     private suspend fun checkpointLocked() {
         val currentBook = book ?: return
         val currentSessionId = sessionId ?: return
-        val nowElapsed = SystemClock.elapsedRealtime()
+        val nowElapsed = clock.elapsedRealtime()
         val from = lastCheckpointElapsed
         val until = minOf(nowElapsed, lastActivityElapsed + IDLE_TIMEOUT_MILLIS)
         if (readerStarted && foreground && enabled && until > from) {
@@ -211,7 +197,7 @@ class ReadingSessionTracker @Inject constructor(
             lastWallTime += duration
         } else if (readerStarted && foreground && enabled && until <= from) {
             lastCheckpointElapsed = nowElapsed
-            lastWallTime = System.currentTimeMillis()
+            lastWallTime = clock.currentTimeMillis()
         }
         if (readerStarted && nowElapsed >= lastActivityElapsed + IDLE_TIMEOUT_MILLIS) {
             readerStarted = false
@@ -219,7 +205,7 @@ class ReadingSessionTracker @Inject constructor(
     }
 
     private fun addDurationByLocalDay(startWall: Long, duration: Long) {
-        val zone = ZoneId.systemDefault()
+        val zone = sessionZone ?: clock.zoneId()
         var cursor = startWall
         var remaining = duration
         while (remaining > 0) {
@@ -245,6 +231,7 @@ class ReadingSessionTracker @Inject constructor(
         lastActivityElapsed = 0L
         lastCheckpointElapsed = 0L
         lastWallTime = 0L
+        sessionZone = null
         dayDurations.clear()
         dayStarts.clear()
     }

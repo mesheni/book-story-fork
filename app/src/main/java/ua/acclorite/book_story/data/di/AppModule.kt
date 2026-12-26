@@ -12,6 +12,9 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.commonmark.node.BlockQuote
 import org.commonmark.node.FencedCodeBlock
 import org.commonmark.node.Heading
@@ -21,6 +24,7 @@ import org.commonmark.node.ThematicBreak
 import org.commonmark.parser.Parser
 import ua.acclorite.book_story.data.local.room.BookDatabase
 import ua.acclorite.book_story.data.local.room.DatabaseHelper
+import ua.acclorite.book_story.domain.service.ReadingSessionTrackerScope
 import javax.inject.Singleton
 
 @Module
@@ -45,6 +49,12 @@ object AppModule {
             )
             .build()
     }
+
+    @Provides
+    @Singleton
+    @ReadingSessionTrackerScope
+    fun provideReadingSessionTrackerScope(): CoroutineScope =
+        CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @Provides
     @Singleton

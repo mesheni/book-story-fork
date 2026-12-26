@@ -12,8 +12,10 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import ua.acclorite.book_story.data.service.CoverImageHandlerImpl
 import ua.acclorite.book_story.data.service.FileProviderImpl
+import ua.acclorite.book_story.domain.service.AndroidReadingClock
 import ua.acclorite.book_story.domain.service.CoverImageHandler
 import ua.acclorite.book_story.domain.service.FileProvider
+import ua.acclorite.book_story.domain.service.ReadingClock
 import javax.inject.Singleton
 
 @Module
@@ -31,4 +33,10 @@ abstract class ServiceModule {
     abstract fun bindCoverImageHandler(
         coverImageHandlerImpl: CoverImageHandlerImpl
     ): CoverImageHandler
+
+    @Binds
+    @Singleton
+    abstract fun bindReadingClock(
+        androidReadingClock: AndroidReadingClock
+    ): ReadingClock
 }
