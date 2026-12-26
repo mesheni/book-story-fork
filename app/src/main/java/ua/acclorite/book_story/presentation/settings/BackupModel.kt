@@ -8,19 +8,17 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import ua.acclorite.book_story.data.backup.BackupExporter
 import ua.acclorite.book_story.data.backup.BackupSnapshotReader
-import ua.acclorite.book_story.data.backup.encodeBackupMetadata
-import ua.acclorite.book_story.data.backup.writeBackupBundle
-import ua.acclorite.book_story.data.backup.BackupSnapshot
 import ua.acclorite.book_story.data.backup.BackupDatabaseRestorer
 import ua.acclorite.book_story.data.backup.decodeBackupMetadata
+import ua.acclorite.book_story.data.backup.BackupSnapshot
 import ua.acclorite.book_story.data.backup.readBackupBundle
 import ua.acclorite.book_story.data.backup.BackupValue
 import ua.acclorite.book_story.data.backup.restoreBackupSafely
 import ua.acclorite.book_story.data.settings.SettingsManager
 import ua.acclorite.book_story.presentation.library.LibraryScreen
 import ua.acclorite.book_story.presentation.history.HistoryScreen
-import ua.acclorite.book_story.domain.repository.BookRepository
 import java.io.File
 import java.util.UUID
 import javax.inject.Inject
@@ -31,19 +29,14 @@ class BackupModel @Inject constructor(
     private val snapshotReader: BackupSnapshotReader,
     private val restorer: BackupDatabaseRestorer,
     private val settings: SettingsManager,
-    private val books: BookRepository
+    private val exporter: BackupExporter
 ) : ViewModel() {
     data class PreparedBackup(val snapshot: BackupSnapshot, val bookCount: Int, val directory: File)
     private var staged: PreparedBackup? = null
 
     suspend fun export(uri: Uri, includeBooks: Boolean) = withContext(Dispatchers.IO) {
-        val snapshot = snapshotReader.read()
-        val metadata = encodeBackupMetadata(snapshot).toByteArray(Charsets.UTF_8)
-        require(metadata.size <= 32 * 1024 * 1024)
-        val ids = if (includeBooks) snapshot.tables.getValue("BookEntity").map { (it.getValue("id") as BackupValue.Integer).value } else emptyList()
-        val files = ids.associateWith { id -> books.getFileFromBook(Math.toIntExact(id)).getOrThrow().uri }
         val output = app.contentResolver.openOutputStream(uri, "wt") ?: error("Cannot open backup file")
-        output.use { writeBackupBundle(it, metadata, ids) { id -> app.contentResolver.openInputStream(Uri.parse(files.getValue(id))) ?: error("Cannot read book") } }
+        output.use { exporter.export(it, includeBooks) }
     }
 
     suspend fun prepareImport(uri: Uri): PreparedBackup = withContext(Dispatchers.IO) {
