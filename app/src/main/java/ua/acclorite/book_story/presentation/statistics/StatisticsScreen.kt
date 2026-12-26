@@ -165,6 +165,16 @@ object StatisticsScreen : Screen, Parcelable {
                         }
                     }
                 }
+                item {
+                    if (state.summary != null) {
+                        ActivityCalendarCard(
+                            state = state,
+                            onPreviousMonth = model::previousMonth,
+                            onNextMonth = model::nextMonth,
+                            onSelectDay = model::selectDay
+                        )
+                    }
+                }
                 if (state.summary?.sessions.isNullOrEmpty()) {
                     item { Text(stringResource(R.string.statistics_empty)) }
                 } else if (state.summary?.books.isNullOrEmpty()) {
@@ -244,7 +254,7 @@ object StatisticsScreen : Screen, Parcelable {
 }
 
 @Composable
-private fun formatDuration(millis: Long): String {
+internal fun formatDuration(millis: Long): String {
     val minutes = millis / 60_000
     val hours = minutes / 60
     return if (hours > 0) stringResource(R.string.statistics_duration_hours_minutes, hours, minutes % 60)

@@ -7,8 +7,8 @@
 package ua.acclorite.book_story.domain.use_case.statistics
 
 import ua.acclorite.book_story.domain.model.statistics.BookReadingStatistics
-import ua.acclorite.book_story.domain.model.statistics.DailyReadingStatistics
 import ua.acclorite.book_story.domain.model.statistics.StatisticsSummary
+import ua.acclorite.book_story.domain.model.statistics.dailyStatistics
 import ua.acclorite.book_story.domain.repository.ReadingStatisticsRepository
 import java.time.LocalDate
 import javax.inject.Inject
@@ -21,18 +21,11 @@ class GetStatisticsSummaryUseCase @Inject constructor(
         val todayEpoch = today.toEpochDay()
         val allRecords = statisticsRepository.getAll().filter { it.durationMillis > 0L }
         val sessions = allRecords.filter { it.dayEpoch in weekStart..todayEpoch }
-        val byDay = sessions.groupBy { it.dayEpoch }
         val days = (6 downTo 0).map { offset ->
-            val epoch = today.minusDays(offset.toLong()).toEpochDay()
-            val records = byDay[epoch].orEmpty()
-            DailyReadingStatistics(
-                dayEpoch = epoch,
-                durationMillis = records.sumOf { it.durationMillis },
-                sessionCount = records.map { it.sessionId }.distinct().size
-            )
+            allRecords.dailyStatistics(today.minusDays(offset.toLong()).toEpochDay())
         }
 
-        val todayRecords = byDay[todayEpoch].orEmpty()
+        val todayStatistics = allRecords.dailyStatistics(todayEpoch)
         val streakRecords = allRecords.groupBy { it.dayEpoch }
         var streak = 0
         var streakDate = today
@@ -56,8 +49,8 @@ class GetStatisticsSummaryUseCase @Inject constructor(
             .sortedByDescending { it.durationMillis }
 
         return StatisticsSummary(
-            todayMillis = todayRecords.sumOf { it.durationMillis },
-            todaySessions = todayRecords.map { it.sessionId }.distinct().size,
+            todayMillis = todayStatistics.durationMillis,
+            todaySessions = todayStatistics.sessionCount,
             weekMillis = sessions.sumOf { it.durationMillis },
             weekSessions = sessions.map { it.sessionId }.distinct().size,
             streakDays = streak,

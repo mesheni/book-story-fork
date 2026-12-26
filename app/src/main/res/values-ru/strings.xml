@@ -185,6 +185,10 @@
 <string name="daily_reading_goal_minutes">Минут в день</string>
 <string name="daily_reading_goal_unit">мин</string>
 <string name="statistics_goal_progress">%1$d из %2$d мин</string>
+<string name="calendar_previous_month">Предыдущий месяц</string>
+<string name="calendar_next_month">Следующий месяц</string>
+<string name="calendar_no_reading">В этот день чтения не было</string>
+<string name="calendar_day_summary">%1$s · сеансов: %2$d</string>
 
 <!-- Читалка -->
 <string name="font_family_option">Семейство шрифтов</string>
