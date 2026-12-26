@@ -43,7 +43,7 @@ class BackupDatabaseRestorer @Inject constructor(private val database: BookDatab
                     tables.getValue(table).forEach { row ->
                         statement.clearBindings()
                         columns.forEachIndexed { index, column ->
-                            when (val value = row.getValue(column)) {
+                            when (val value = row[column] ?: BackupValue.Null) {
                                 BackupValue.Null -> statement.bindNull(index + 1)
                                 is BackupValue.Integer -> statement.bindLong(index + 1, value.value)
                                 is BackupValue.Decimal -> statement.bindDouble(index + 1, value.value)

@@ -28,5 +28,7 @@ data class BookEntity(
     @ColumnInfo(defaultValue = "NULL") val sourceUri: String? = null,
     @ColumnInfo(defaultValue = "NULL") val pdfOpenMode: String? = null,
     @ColumnInfo(defaultValue = "0") val pdfPage: Int = 0,
-    @ColumnInfo(defaultValue = "0.0") val pdfProgress: Float = 0f
+    @ColumnInfo(defaultValue = "0.0") val pdfProgress: Float = 0f,
+    @ColumnInfo(defaultValue = "NULL") val contentHash: String? = null,
+    @ColumnInfo(defaultValue = "NULL") val archiveEntry: String? = null
 )

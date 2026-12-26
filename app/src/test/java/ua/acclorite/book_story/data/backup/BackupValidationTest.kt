@@ -23,6 +23,30 @@ class BackupValidationTest {
         }
     }
 
+    @Test fun acceptsOlderRowsMissingNullableColumns() {
+        val schemaWithNewColumns = mapOf(
+            "BookEntity" to mapOf(
+                "id" to BackupColumn("INTEGER", true),
+                "contentHash" to BackupColumn("TEXT", false),
+                "archiveEntry" to BackupColumn("TEXT", false)
+            ),
+            "NoteEntity" to mapOf("id" to BackupColumn("INTEGER", true), "bookId" to BackupColumn("INTEGER", true))
+        )
+        validateBackupTables(
+            mapOf("BookEntity" to listOf(row(1)), "NoteEntity" to emptyList()),
+            schemaWithNewColumns
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            validateBackupTables(
+                mapOf(
+                    "BookEntity" to listOf(mapOf("contentHash" to BackupValue.Text("hash"))),
+                    "NoteEntity" to emptyList()
+                ),
+                schemaWithNewColumns
+            )
+        }
+    }
+
     @Test fun rejectsWrongValueTypesAndDuplicateIds() {
         assertThrows(IllegalArgumentException::class.java) {
             validateBackupTables(mapOf("BookEntity" to listOf(mapOf("id" to BackupValue.Text("1"))), "NoteEntity" to emptyList()), schema)

@@ -90,6 +90,7 @@ aboutLibraries {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.xerial:sqlite-jdbc:3.46.1.3")
 
     // Core
     implementation("androidx.core:core-ktx:1.17.0")

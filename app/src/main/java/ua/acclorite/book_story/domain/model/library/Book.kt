@@ -37,7 +37,13 @@ data class Book(
     val progress: Float,
 
     val lastOpened: Long?,
-    val categories: List<Int>
+    val categories: List<Int>,
+
+    /** SHA-256 of the book's content used to tell exact duplicates from other editions. */
+    val contentHash: String? = null,
+
+    /** Entry name inside an FB2.ZIP archive, null for regular files. */
+    val archiveEntry: String? = null
 ) : Parcelable {
     companion object {
         val default = Book(
@@ -55,7 +61,9 @@ data class Book(
             scrollOffset = 0,
             progress = 0f,
             lastOpened = null,
-            categories = emptyList()
+            categories = emptyList(),
+            contentHash = null,
+            archiveEntry = null
         )
     }
 }

@@ -36,7 +36,7 @@ import java.io.File
         NoteEntity::class,
         BookmarkEntity::class
     ],
-    version = 21,
+    version = 22,
     autoMigrations = [
         AutoMigration(1, 2),
         AutoMigration(2, 3),
@@ -349,6 +349,22 @@ object DatabaseHelper {
             database.execSQL(
                 "CREATE INDEX IF NOT EXISTS `index_BookmarkEntity_bookId` ON `BookmarkEntity` (`bookId`)"
             )
+        }
+    }
+
+    /**
+     * Adds nullable identity columns used by 1.9: content fingerprint for exact
+     * duplicate detection and the entry name for books inside FB2.ZIP archives.
+     * Kept internal and callable with any execSQL so it can be tested on SQLite.
+     */
+    fun applyMigration21To22(execSql: (String) -> Unit) {
+        execSql("ALTER TABLE BookEntity ADD COLUMN contentHash TEXT DEFAULT NULL")
+        execSql("ALTER TABLE BookEntity ADD COLUMN archiveEntry TEXT DEFAULT NULL")
+    }
+
+    val MANUAL_MIGRATION_21_22 = object : Migration(21, 22) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            applyMigration21To22(database::execSQL)
         }
     }
 }

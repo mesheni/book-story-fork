@@ -11,7 +11,10 @@ fun validateBackupTables(
         val columns = schema.getValue(table)
         val ids = mutableSetOf<Long>()
         rows.forEach { row ->
-            require(row.keys == columns.keys) { "Invalid columns in $table" }
+            require(row.keys.all { it in columns }) { "Invalid columns in $table" }
+            require(
+                columns.keys.all { it in row || !columns.getValue(it).required }
+            ) { "Missing required column in $table" }
             row.forEach { (name, value) ->
                 val column = columns.getValue(name)
                 require(when (value) {

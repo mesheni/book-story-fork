@@ -30,7 +30,9 @@ class BookMapperImpl @Inject constructor() : BookMapper {
             sourceUri = book.sourceUri,
             pdfOpenMode = book.pdfOpenMode?.name,
             pdfPage = book.pdfPage,
-            pdfProgress = book.pdfProgress
+            pdfProgress = book.pdfProgress,
+            contentHash = book.contentHash,
+            archiveEntry = book.archiveEntry
         )
     }
 
@@ -55,7 +57,9 @@ class BookMapperImpl @Inject constructor() : BookMapper {
                 runCatching { PdfOpenMode.valueOf(mode) }.getOrNull()
             },
             pdfPage = bookEntity.pdfPage,
-            pdfProgress = bookEntity.pdfProgress
+            pdfProgress = bookEntity.pdfProgress,
+            contentHash = bookEntity.contentHash,
+            archiveEntry = bookEntity.archiveEntry
         )
     }
 }
