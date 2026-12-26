@@ -80,6 +80,13 @@ class BookMigrationTest {
                     assertEquals("abc", cursor.getString("contentHash"))
                     assertEquals("book.fb2", cursor.getString("archiveEntry"))
                 }
+
+                val indexes = mutableSetOf<String>()
+                statement.executeQuery("PRAGMA index_list('BookEntity')").use { cursor ->
+                    val nameIndex = cursor.findColumn("name")
+                    while (cursor.next()) indexes.add(cursor.getString(nameIndex))
+                }
+                assertTrue("Missing contentHash index: $indexes", "index_BookEntity_contentHash" in indexes)
             }
         }
     }

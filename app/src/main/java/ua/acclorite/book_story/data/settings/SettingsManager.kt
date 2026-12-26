@@ -33,7 +33,7 @@ import ua.acclorite.book_story.core.log.logI
 import ua.acclorite.book_story.data.local.data_store.DataStore
 import ua.acclorite.book_story.data.settings.model.Setting
 import ua.acclorite.book_story.domain.model.statistics.DailyReadingGoalSettings
-import ua.acclorite.book_story.domain.model.statistics.MAX_DAILY_READING_GOAL_MINUTES
+import ua.acclorite.book_story.domain.model.statistics.quantizeDailyGoalMinutes
 import ua.acclorite.book_story.presentation.browse.model.BrowseLayout
 import ua.acclorite.book_story.presentation.browse.model.BrowseSortOrder
 import ua.acclorite.book_story.presentation.library.model.LibraryLayout
@@ -125,8 +125,8 @@ class SettingsManager @Inject constructor(
     )
     val dailyReadingGoalMinutes = setting<Int, Int>(
         key = intPreferencesKey("daily_reading_goal_minutes"), default = 0,
-        serialize = { it.coerceIn(0, MAX_DAILY_READING_GOAL_MINUTES) },
-        deserialize = { it.coerceIn(0, MAX_DAILY_READING_GOAL_MINUTES) }
+        serialize = { quantizeDailyGoalMinutes(it) },
+        deserialize = { quantizeDailyGoalMinutes(it) }
     )
     val backupAutoEnabled = setting<Boolean, Boolean>(
         key = booleanPreferencesKey("backup_auto_enabled"), default = false
@@ -426,7 +426,7 @@ class SettingsManager @Inject constructor(
     }
 
     override fun updateGoalMinutes(minutes: Int) {
-        dailyReadingGoalMinutes.update(minutes.coerceIn(0, MAX_DAILY_READING_GOAL_MINUTES))
+        dailyReadingGoalMinutes.update(quantizeDailyGoalMinutes(minutes))
     }
 
     /**

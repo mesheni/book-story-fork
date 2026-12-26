@@ -52,5 +52,10 @@ fun matchesBookSearch(query: String, title: String, author: String?): Boolean {
         else -> "$normalizedTitle $normalizedAuthor"
     }
     if (haystack.isEmpty()) return false
-    return normalizedQuery.split(' ').all { token -> haystack.contains(token) }
+    return normalizedQuery.split(' ').all { rawToken ->
+        // Ignore surrounding punctuation in user queries ("достоевский,"),
+        // but keep pure-symbol tokens ("%", "_") literal.
+        val token = rawToken.trim { !it.isLetterOrDigit() }.ifEmpty { rawToken }
+        haystack.contains(token)
+    }
 }

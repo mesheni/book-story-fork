@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import ua.acclorite.book_story.data.backup.BackupArchiveSnapshotValidator
 import ua.acclorite.book_story.data.backup.BackupExporter
 import ua.acclorite.book_story.data.backup.BackupSnapshotReader
 import ua.acclorite.book_story.data.backup.BackupDatabaseRestorer
@@ -16,6 +17,7 @@ import ua.acclorite.book_story.data.backup.BackupSnapshot
 import ua.acclorite.book_story.data.backup.readBackupBundle
 import ua.acclorite.book_story.data.backup.BackupValue
 import ua.acclorite.book_story.data.backup.restoreBackupSafely
+import ua.acclorite.book_story.data.backup.validateBackupBundle
 import ua.acclorite.book_story.data.settings.SettingsManager
 import ua.acclorite.book_story.presentation.library.LibraryScreen
 import ua.acclorite.book_story.presentation.history.HistoryScreen
@@ -29,14 +31,51 @@ class BackupModel @Inject constructor(
     private val snapshotReader: BackupSnapshotReader,
     private val restorer: BackupDatabaseRestorer,
     private val settings: SettingsManager,
-    private val exporter: BackupExporter
+    private val exporter: BackupExporter,
+    private val validator: BackupArchiveSnapshotValidator
 ) : ViewModel() {
     data class PreparedBackup(val snapshot: BackupSnapshot, val bookCount: Int, val directory: File)
     private var staged: PreparedBackup? = null
+    private var preparedForRestoreSave: PreparedBackup? = null
 
+    /**
+     * Writes and validates the archive in a cache staging file first, so
+     * exporter/validation failures never touch the chosen destination.
+     */
     suspend fun export(uri: Uri, includeBooks: Boolean) = withContext(Dispatchers.IO) {
-        val output = app.contentResolver.openOutputStream(uri, "wt") ?: error("Cannot open backup file")
-        output.use { exporter.export(it, includeBooks) }
+        val tempDirectory = File(app.cacheDir, "backup-export").apply { mkdirs() }
+        val tempFile = File.createTempFile("backup-", ".zip.tmp", tempDirectory)
+        try {
+            val result = tempFile.outputStream().buffered().use { output ->
+                exporter.export(output, includeBooks)
+            }
+            val expectedBookIds = if (result.includeBooks) result.bookIds else emptySet()
+            tempFile.inputStream().buffered().use { input ->
+                validateBackupBundle(input, expectedBookIds, validator::validateSnapshot)
+            }
+            val output = app.contentResolver.openOutputStream(uri, "wt") ?: error("Cannot open backup file")
+            output.buffered().use { destination ->
+                tempFile.inputStream().buffered().use { source -> source.copyTo(destination) }
+            }
+        } finally {
+            tempFile.delete()
+            if (tempDirectory.listFiles()?.isEmpty() == true) tempDirectory.delete()
+        }
+    }
+
+    /** Survives configuration changes while the pre-restore file picker is open. */
+    fun rememberPreparedForRestoreSave(prepared: PreparedBackup) {
+        preparedForRestoreSave = prepared
+    }
+
+    fun takePreparedForRestoreSave(): PreparedBackup? {
+        val prepared = preparedForRestoreSave
+        preparedForRestoreSave = null
+        return prepared
+    }
+
+    fun clearPreparedForRestoreSave() {
+        preparedForRestoreSave = null
     }
 
     suspend fun prepareImport(uri: Uri): PreparedBackup = withContext(Dispatchers.IO) {
@@ -82,5 +121,9 @@ class BackupModel @Inject constructor(
     }
 
     fun discard() { staged?.directory?.deleteRecursively(); staged = null }
-    override fun onCleared() { discard(); super.onCleared() }
+    override fun onCleared() {
+        discard()
+        preparedForRestoreSave = null
+        super.onCleared()
+    }
 }

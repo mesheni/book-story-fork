@@ -30,7 +30,10 @@ class StorageManager @Inject constructor(
         }.toMap()
         val snapshotEntries = externalDir.listFiles()
             ?.filter { it.isFile }
-            ?.map { file -> BookCopyEntry(file, sourceByBase[file.name.substringBefore('.')]) }
+            ?.map { file ->
+                val sourceUri = sourceByBase[file.name.substringBefore('.')]
+                BookCopyEntry(file, sourceUri, orphanSnapshot = sourceUri == null)
+            }
             .orEmpty()
 
         StorageUsage(
@@ -71,7 +74,7 @@ class StorageManager @Inject constructor(
         var freed = 0L
         files.forEach { file ->
             val sourceUri = sourceByBase[file.name.substringBefore('.')]
-            if (sourceUri != null && hasDurableSourceAccess(sourceUri)) {
+            if (sourceUri == null || hasDurableSourceAccess(sourceUri)) {
                 val length = file.length()
                 if (file.delete()) freed += length
             }

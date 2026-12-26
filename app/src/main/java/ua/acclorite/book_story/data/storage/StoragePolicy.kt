@@ -11,7 +11,9 @@ import java.util.Locale
 
 data class BookCopyEntry(
     val file: File,
-    val sourceUri: String?
+    val sourceUri: String?,
+    /** True for app snapshot files that no library book references (safe to remove). */
+    val orphanSnapshot: Boolean = false
 )
 
 data class StorageUsage(
@@ -35,7 +37,10 @@ fun removableBookCopyBytes(
     canRestoreSource: (String) -> Boolean
 ): Long {
     return entries
-        .filter { entry -> entry.sourceUri?.let(canRestoreSource) == true }
+        .filter { entry ->
+            (entry.sourceUri != null && canRestoreSource(entry.sourceUri)) ||
+                    (entry.sourceUri == null && entry.orphanSnapshot)
+        }
         .sumOf { it.file.length() }
 }
 

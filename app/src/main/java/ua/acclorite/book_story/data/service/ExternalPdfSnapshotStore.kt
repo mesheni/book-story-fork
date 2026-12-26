@@ -13,6 +13,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -38,6 +41,39 @@ internal fun externalSnapshotName(sourceUri: String, extension: String): String 
 
 internal fun externalPdfSnapshotName(sourceUri: String): String =
     externalSnapshotName(sourceUri, "pdf")
+
+/**
+ * Moves [source] over [destination] via a same-directory staging file and an
+ * atomic rename where the filesystem supports it. If anything fails, the
+ * previous [destination] stays intact and temporary files are removed.
+ */
+internal fun moveFileAtomically(source: File, destination: File) {
+    val parent = destination.parentFile ?: error("Destination has no parent directory")
+    check(parent.isDirectory || parent.mkdirs()) { "Unable to create book storage" }
+    val staging = File(parent, ".${destination.name}.${System.nanoTime()}.tmp")
+    try {
+        if (!source.renameTo(staging)) {
+            source.copyTo(staging, overwrite = true)
+        }
+        try {
+            Files.move(
+                staging.toPath(),
+                destination.toPath(),
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(
+                staging.toPath(),
+                destination.toPath(),
+                StandardCopyOption.REPLACE_EXISTING
+            )
+        }
+    } finally {
+        source.delete()
+        staging.delete()
+    }
+}
 
 /**
  * Private durable copies of books opened through another app. Kept under the
@@ -110,11 +146,7 @@ class ExternalPdfSnapshotStore @Inject constructor(private val application: Appl
             val parent = directory
             check(parent.isDirectory || parent.mkdirs()) { "Unable to create book storage" }
             val destination = File(parent, externalSnapshotName(sourceUri, extension))
-            if (destination.exists()) destination.delete()
-            if (!temporary.renameTo(destination)) {
-                temporary.copyTo(destination, overwrite = true)
-                temporary.delete()
-            }
+            moveFileAtomically(temporary, destination)
             destination
         }
 

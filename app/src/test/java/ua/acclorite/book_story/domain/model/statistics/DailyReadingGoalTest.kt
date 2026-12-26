@@ -108,4 +108,23 @@ class DailyReadingGoalTest {
         assertTrue(settings.statisticsUpdates.isEmpty())
         assertFalse(settings.statisticsCollection)
     }
+
+    @Test
+    fun goalMinutesAreQuantizedToFiveMinuteSteps() {
+        val settings = FakeGoalSettings()
+        val controller = DailyReadingGoalController(settings)
+
+        controller.setGoalMinutes(42)
+        assertEquals(40, settings.goalMinutes)
+        controller.setGoalMinutes(43)
+        assertEquals(45, settings.goalMinutes)
+        controller.setGoalMinutes(5)
+        assertEquals(5, settings.goalMinutes)
+        controller.setGoalMinutes(2)
+        assertEquals(5, settings.goalMinutes)
+        controller.setGoalMinutes(1440)
+        assertEquals(MAX_DAILY_READING_GOAL_MINUTES, settings.goalMinutes)
+        controller.setGoalMinutes(0)
+        assertEquals(0, settings.goalMinutes)
+    }
 }

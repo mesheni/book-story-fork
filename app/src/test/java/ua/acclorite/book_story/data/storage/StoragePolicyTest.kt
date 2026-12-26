@@ -44,6 +44,12 @@ class StoragePolicyTest {
         assertEquals(100L, removable)
         assertEquals(0L, removableBookCopyBytes(entries) { false })
         assertEquals(0L, removableBookCopyBytes(emptyList()) { true })
+
+        // Orphan snapshots (no book references them) are safe to remove;
+        // restored user books are never removable.
+        val orphanSnapshot = File(dir, "orphan.epub").apply { writeBytes(ByteArray(70)) }
+        val orphanEntries = entries + BookCopyEntry(orphanSnapshot, sourceUri = null, orphanSnapshot = true)
+        assertEquals(170L, removableBookCopyBytes(orphanEntries) { source -> source.endsWith("accessible") })
     }
 
     @Test

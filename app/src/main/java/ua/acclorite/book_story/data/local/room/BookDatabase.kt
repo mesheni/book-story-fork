@@ -360,6 +360,7 @@ object DatabaseHelper {
     fun applyMigration21To22(execSql: (String) -> Unit) {
         execSql("ALTER TABLE BookEntity ADD COLUMN contentHash TEXT DEFAULT NULL")
         execSql("ALTER TABLE BookEntity ADD COLUMN archiveEntry TEXT DEFAULT NULL")
+        execSql("CREATE INDEX IF NOT EXISTS `index_BookEntity_contentHash` ON `BookEntity` (`contentHash`)")
     }
 
     val MANUAL_MIGRATION_21_22 = object : Migration(21, 22) {

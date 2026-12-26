@@ -37,11 +37,18 @@ interface DailyReadingGoalSettings {
     fun setStatisticsEnabled(enabled: Boolean)
 }
 
+fun quantizeDailyGoalMinutes(minutes: Int): Int {
+    val clamped = minutes.coerceIn(0, MAX_DAILY_READING_GOAL_MINUTES)
+    if (clamped == 0) return 0
+    val step = 5
+    return ((clamped + step / 2) / step * step).coerceIn(step, MAX_DAILY_READING_GOAL_MINUTES)
+}
+
 class DailyReadingGoalController(
     private val settings: DailyReadingGoalSettings
 ) {
     fun setGoalMinutes(minutes: Int) {
-        settings.updateGoalMinutes(minutes.coerceIn(0, MAX_DAILY_READING_GOAL_MINUTES))
+        settings.updateGoalMinutes(quantizeDailyGoalMinutes(minutes))
     }
 
     fun setGoalEnabled(enabled: Boolean) {

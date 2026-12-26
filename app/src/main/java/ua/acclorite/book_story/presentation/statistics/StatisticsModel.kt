@@ -12,7 +12,9 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -37,6 +39,7 @@ class StatisticsModel @Inject constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(StatisticsState())
     val state = _state.asStateFlow()
+    private var calendarJob: Job? = null
 
     init {
         refresh()
@@ -50,7 +53,7 @@ class StatisticsModel @Inject constructor(
             }.onFailure {
                 _state.update { it.copy(isLoading = false) }
             }
-            loadCalendar()
+            launchCalendarLoad(selectFirstDay = false)
         }
     }
 
@@ -61,22 +64,40 @@ class StatisticsModel @Inject constructor(
     private fun changeMonth(delta: Long) {
         val target = _state.value.calendarMonth.plusMonths(delta)
         _state.update { it.copy(calendarMonth = target) }
-        viewModelScope.launch { loadCalendar(selectFirstDay = true) }
+        launchCalendarLoad(selectFirstDay = true)
     }
 
     fun selectDay(date: LocalDate) {
         _state.update { it.copy(selectedDay = date) }
-        viewModelScope.launch {
-            val details = runCatching { getActivityCalendar.day(date) }.getOrNull()
+        calendarJob?.cancel()
+        calendarJob = viewModelScope.launch {
+            val details = runCalendarCall { getActivityCalendar.day(date) }.getOrNull()
             _state.update {
                 if (it.selectedDay == date) it.copy(selectedDayDetails = details) else it
             }
         }
     }
 
+    private fun launchCalendarLoad(selectFirstDay: Boolean) {
+        calendarJob?.cancel()
+        calendarJob = viewModelScope.launch { loadCalendar(selectFirstDay) }
+    }
+
+    /** Cancellation must propagate (never be swallowed into an empty result). */
+    private suspend fun <T> runCalendarCall(block: suspend () -> T): Result<T> {
+        return try {
+            Result.success(block())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Result.failure(e)
+        }
+    }
+
     private suspend fun loadCalendar(selectFirstDay: Boolean = false) {
         val month = _state.value.calendarMonth
-        val days = runCatching { getActivityCalendar.month(month) }.getOrDefault(emptyList())
+        val days = runCalendarCall { getActivityCalendar.month(month) }.getOrDefault(emptyList())
+        if (_state.value.calendarMonth != month) return
         val currentSelected = _state.value.selectedDay
         val today = LocalDate.now()
         val selected = when {
@@ -84,9 +105,11 @@ class StatisticsModel @Inject constructor(
             !selectFirstDay && YearMonth.from(today) == month -> today
             else -> month.atDay(1)
         }
-        val details = runCatching { getActivityCalendar.day(selected) }.getOrNull()
-        _state.update {
-            it.copy(
+        val details = runCalendarCall { getActivityCalendar.day(selected) }.getOrNull()
+        if (_state.value.calendarMonth != month) return
+        _state.update { current ->
+            if (current.calendarMonth != month) current
+            else current.copy(
                 calendarDays = days,
                 selectedDay = selected,
                 selectedDayDetails = details

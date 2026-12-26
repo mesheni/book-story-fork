@@ -58,6 +58,17 @@ class BookSearchMatcherTest {
     }
 
     @Test
+    fun ignoresSurroundingPunctuationInQueryTokens() {
+        assertTrue(matchesBookSearch("достоевский,", crimeTitle, crimeAuthor))
+        assertTrue(matchesBookSearch("«Преступление»", crimeTitle, crimeAuthor))
+        assertTrue(matchesBookSearch("\"наказание\"", crimeTitle, crimeAuthor))
+        assertTrue(matchesBookSearch("достоевский! преступление?", crimeTitle, crimeAuthor))
+        // Tokens with no letters/digits stay literal.
+        assertTrue(matchesBookSearch("%", "100% любви", "Автор"))
+        assertFalse(matchesBookSearch("—", "Книга без тире", "Автор"))
+    }
+
+    @Test
     fun blankQueryMatchesEverything() {
         assertTrue(matchesBookSearch("", crimeTitle, crimeAuthor))
         assertTrue(matchesBookSearch("   ", crimeTitle, crimeAuthor))

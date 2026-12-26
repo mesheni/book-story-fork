@@ -41,7 +41,6 @@ fun BackupOption() {
     var busy by remember { mutableStateOf(false) }
     var includeBooks by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<BackupModel.PreparedBackup?>(null) }
-    var restoreAfterSave by remember { mutableStateOf<BackupModel.PreparedBackup?>(null) }
 
     fun restorePrepared(prepared: BackupModel.PreparedBackup) {
         pending = null
@@ -72,13 +71,18 @@ fun BackupOption() {
         }
     }
     val preRestoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        val prepared = restoreAfterSave
-        restoreAfterSave = null
-        if (uri == null || prepared == null) {
+        val prepared = model.takePreparedForRestoreSave()
+        if (uri == null) {
+            model.clearPreparedForRestoreSave()
             model.discard()
             return@rememberLauncherForActivityResult
         }
         pending = null
+        if (prepared == null) {
+            model.discard()
+            Toast.makeText(context, R.string.backup_import_error, Toast.LENGTH_LONG).show()
+            return@rememberLauncherForActivityResult
+        }
         scope.launch {
             busy = true
             try {
@@ -135,7 +139,7 @@ fun BackupOption() {
                 Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                     TextButton(enabled = !busy, onClick = {
                         pending = null
-                        restoreAfterSave = prepared
+                        model.rememberPreparedForRestoreSave(prepared)
                         preRestoreLauncher.launch("bookstory-backup-current.zip")
                     }) { Text(stringResource(R.string.backup_save_current_and_restore)) }
                     TextButton(enabled = !busy, onClick = { restorePrepared(prepared) }) {
