@@ -21,13 +21,11 @@ interface BookDao {
         book: BookEntity
     )
 
-    @Query(
-        """
-        SELECT * FROM bookentity
-        WHERE LOWER(title) LIKE '%' || LOWER(:query) || '%'
-    """
-    )
-    suspend fun searchBooks(query: String): List<BookEntity>
+    @Query("SELECT * FROM bookentity")
+    suspend fun getAllBooks(): List<BookEntity>
+
+    @Query("SELECT filePath FROM bookentity")
+    suspend fun getBookFilePaths(): List<String>
 
     @Query("SELECT * FROM bookentity WHERE id=:id")
     suspend fun findBookById(id: Int): BookEntity?

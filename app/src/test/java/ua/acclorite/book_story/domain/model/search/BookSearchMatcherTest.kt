@@ -1,0 +1,79 @@
+/*
+ * Book's Story — free and open-source Material You eBook reader.
+ * Copyright (C) 2024-2026 Acclorite
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+package ua.acclorite.book_story.domain.model.search
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BookSearchMatcherTest {
+    private val crimeTitle = "Преступление и наказание"
+    private val crimeAuthor = "Фёдор Михайлович Достоевский"
+
+    @Test
+    fun normalizesCyrillicCaseYoAndWhitespace() {
+        assertEquals("достоевский", normalizeSearchText("  ДОСТОЕВСКИЙ  "))
+        assertEquals("федор", normalizeSearchText("Фёдор"))
+        assertEquals("федор", normalizeSearchText("Фе\u0308дор"))
+        assertEquals("война и мир", normalizeSearchText("Война  \t и\u00A0мир"))
+        assertEquals("book", normalizeSearchText("BOOK"))
+    }
+
+    @Test
+    fun findsBookByAuthorInAnyCase() {
+        assertTrue(matchesBookSearch("достоевский", crimeTitle, crimeAuthor))
+        assertTrue(matchesBookSearch("ДОСТОЕВСКИЙ", crimeTitle, crimeAuthor))
+        assertTrue(matchesBookSearch("Достоевский", crimeTitle, crimeAuthor))
+    }
+
+    @Test
+    fun matchesAllQueryTokensAcrossAuthorAndTitleInAnyOrder() {
+        assertTrue(matchesBookSearch("достоевский преступление", crimeTitle, crimeAuthor))
+        assertTrue(matchesBookSearch("преступление достоевский", crimeTitle, crimeAuthor))
+        assertTrue(matchesBookSearch("наказание федор", crimeTitle, crimeAuthor))
+        assertTrue(matchesBookSearch("федор", crimeTitle, crimeAuthor))
+        assertFalse(matchesBookSearch("толстой", crimeTitle, crimeAuthor))
+        assertFalse(matchesBookSearch("достоевский война", crimeTitle, crimeAuthor))
+    }
+
+    @Test
+    fun missingAuthorMatchesTitleOnly() {
+        assertTrue(matchesBookSearch("записки", "Записки охотника", ""))
+        assertTrue(matchesBookSearch("записки", "Записки охотника", null))
+        assertTrue(matchesBookSearch("записки", "Записки охотника", "  "))
+        assertFalse(matchesBookSearch("неизвестный", "Записки охотника", ""))
+    }
+
+    @Test
+    fun treatsLikeWildcardsLiterally() {
+        assertTrue(matchesBookSearch("100%", "100% любви", "Автор"))
+        assertTrue(matchesBookSearch("a_b", "a_b", "Автор"))
+        assertFalse(matchesBookSearch("%", "Книга без процента", "Автор"))
+        assertFalse(matchesBookSearch("_", "Книга без подчеркивания", "Автор"))
+    }
+
+    @Test
+    fun blankQueryMatchesEverything() {
+        assertTrue(matchesBookSearch("", crimeTitle, crimeAuthor))
+        assertTrue(matchesBookSearch("   ", crimeTitle, crimeAuthor))
+        assertTrue(matchesBookSearch("\u00A0\t", crimeTitle, null))
+    }
+
+    @Test
+    fun matchesYoAndEInBothDirections() {
+        assertTrue(matchesBookSearch("ежик", "Ёжик в тумане", "Автор"))
+        assertTrue(matchesBookSearch("ёжик", "Ежик в тумане", "Автор"))
+        assertTrue(matchesBookSearch("федор достоевский", "Идиот", "Фёдор Достоевский"))
+    }
+
+    @Test
+    fun doesNotMatchEmptyAuthorAgainstTokens() {
+        assertFalse(matchesBookSearch("автор", "Книга", ""))
+        assertTrue(matchesBookSearch("книга", "Книга", ""))
+    }
+}

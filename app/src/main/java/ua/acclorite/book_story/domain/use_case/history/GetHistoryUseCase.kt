@@ -9,6 +9,7 @@ package ua.acclorite.book_story.domain.use_case.history
 import ua.acclorite.book_story.core.log.logE
 import ua.acclorite.book_story.core.log.logI
 import ua.acclorite.book_story.domain.model.history.History
+import ua.acclorite.book_story.domain.model.search.matchesBookSearch
 import ua.acclorite.book_story.domain.repository.HistoryRepository
 import ua.acclorite.book_story.presentation.history.model.GroupedHistory
 import java.time.Instant
@@ -47,10 +48,15 @@ class GetHistoryUseCase @Inject constructor(
             return maxElementsById.filterNotNull()
         }
 
-        val query = query.lowercase().trim()
         return runCatching {
             historyRepository.getHistory().getOrThrow()
-                .filter { history -> history.book.title.lowercase().trim().contains(query) }
+                .filter { history ->
+                    matchesBookSearch(
+                        query,
+                        history.book.title,
+                        history.book.author.getAsString()
+                    )
+                }
                 .sortedByDescending { history -> history.time }
                 .groupBy { history -> getDayLabel(history.time) }
                 .map { (day, history) -> GroupedHistory(day, filterMaxElementsById(history)) }

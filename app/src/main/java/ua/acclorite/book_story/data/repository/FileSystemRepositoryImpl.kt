@@ -34,7 +34,7 @@ class FileSystemRepositoryImpl @Inject constructor(
     override suspend fun searchFiles(query: String): Result<List<File>> {
         return withContext(Dispatchers.IO) {
             fileProvider.getStorageFiles().mapCatching { storages ->
-                val existingFiles = database.bookDao.searchBooks("").map { it.filePath }
+                val existingFiles = database.bookDao.getBookFilePaths()
 
                 storages.map { storage ->
                     storage.getFilesFromStorage(

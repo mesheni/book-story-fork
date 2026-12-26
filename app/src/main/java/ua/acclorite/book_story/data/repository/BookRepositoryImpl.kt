@@ -17,6 +17,7 @@ import ua.acclorite.book_story.data.parser.text.TextParser
 import ua.acclorite.book_story.data.service.ExternalPdfSnapshotStore
 import ua.acclorite.book_story.domain.model.file.File
 import ua.acclorite.book_story.domain.model.library.Book
+import ua.acclorite.book_story.domain.model.search.matchesBookSearch
 import ua.acclorite.book_story.domain.model.reader.ReaderText
 import ua.acclorite.book_story.domain.repository.BookRepository
 import ua.acclorite.book_story.domain.service.FileProvider
@@ -36,7 +37,9 @@ class BookRepositoryImpl @Inject constructor(
 
     override suspend fun searchBooks(query: String): Result<List<Book>> = runCatching {
         withContext(Dispatchers.IO) {
-            database.bookDao.searchBooks(query).map { bookMapper.toBook(it) }
+            database.bookDao.getAllBooks()
+                .filter { matchesBookSearch(query, it.title, it.author) }
+                .map { bookMapper.toBook(it) }
         }
     }
 
