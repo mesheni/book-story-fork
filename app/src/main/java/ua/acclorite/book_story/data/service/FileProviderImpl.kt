@@ -31,20 +31,20 @@ class FileProviderImpl @Inject constructor(
                     size = size, lastModified = 0L, isDirectory = false
                 ))
             }
-            val sourceFile = CachedFileCompat.fromUri(application, sourceUri.toUri())
-            if (runCatching { sourceFile.canAccess() && !sourceFile.isDirectory }.getOrDefault(false)) {
-                return@runCatching sourceFile
-            }
             snapshots.snapshot(sourceUri)?.let { file ->
                 val localUri = AndroidFileProvider.getUriForFile(application, "${application.packageName}.fileprovider", file)
                 val builder = CachedFileCompat.build(
-                    name = book.filePath.substringAfterLast('/').ifBlank { "${book.title}.pdf" },
+                    name = book.filePath.substringAfterLast('/').ifBlank { "document.${file.extension}" },
                     path = book.filePath,
                     size = file.length(),
                     lastModified = file.lastModified(),
                     isDirectory = false
                 )
                 return@runCatching CachedFileCompat.fromUri(application, localUri, builder)
+            }
+            val sourceFile = CachedFileCompat.fromUri(application, sourceUri.toUri())
+            if (runCatching { sourceFile.canAccess() && !sourceFile.isDirectory }.getOrDefault(false)) {
+                return@runCatching sourceFile
             }
         }
 

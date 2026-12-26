@@ -6,6 +6,8 @@
 
 <resources>
     <string name="pdf_external_open_error">Не удалось открыть или сохранить PDF. Попробуйте ещё раз.</string>
+    <string name="book_external_open_error">Не удалось открыть книгу. Попробуйте ещё раз.</string>
+    <string name="external_book_choose_book">Выберите книгу</string>
     <!-- Основные строки -->
     <string name="app_name" translatable="false">Book\'s Story</string>
     <string name="default_string">По умолчанию</string>

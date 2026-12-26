@@ -17,6 +17,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.getValue
 import androidx.compose.animation.togetherWith
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
@@ -65,7 +66,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) extractPdfUri(intent)?.let(externalPdfModel::openUri)
+        if (savedInstanceState == null) extractExternalUri(intent)?.let(externalPdfModel::openUri)
 
         // Bigger Cursor size for Room
         try {
@@ -148,8 +149,12 @@ class MainActivity : AppCompatActivity() {
                             },
                             backHandlerEnabled = { it != StartScreen }
                         ) { screen ->
+                            val pendingExternalBooks by externalPdfModel.pendingSelection.collectAsStateWithLifecycle()
                             ExternalPdfEffects(
-                                effects = externalPdfModel.effects
+                                effects = externalPdfModel.effects,
+                                pendingSelection = pendingExternalBooks,
+                                onSelectPending = externalPdfModel::selectPending,
+                                onDismissPending = externalPdfModel::dismissPending
                             )
 
                             when (screen) {
@@ -191,21 +196,24 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        extractPdfUri(intent)?.let(externalPdfModel::openUri)
+        extractExternalUri(intent)?.let(externalPdfModel::openUri)
     }
 
-    private fun extractPdfUri(intent: Intent?): Uri? {
+    private fun extractExternalUri(intent: Intent?): Uri? {
         if (intent?.action != Intent.ACTION_VIEW) return null
         val uri = intent.data ?: return null
-        if (uri.scheme != "content") return null
-        if (intent.type != null && intent.type != "application/pdf") return null
+        if (uri.scheme != "content" && uri.scheme != "file") return null
 
-        runCatching {
-            contentResolver.takePersistableUriPermission(
-                uri,
-                intent.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            )
+        // A temporary grant is enough: ExternalPdfModel snapshots the content
+        // immediately. Persistable grants are taken when the sender allows it.
+        if (uri.scheme == "content" && intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    intent.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                )
+            }
         }
         return uri
     }

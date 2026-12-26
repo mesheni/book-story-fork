@@ -18,18 +18,50 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
 
-internal fun externalPdfSnapshotName(sourceUri: String): String =
-    MessageDigest.getInstance("SHA-256").digest(sourceUri.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it.toInt() and 0xff) } + ".pdf"
+private const val SNAPSHOT_DIRECTORY = "external-pdfs"
+private const val IMPORT_TEMP_DIRECTORY = "external-import"
 
-/** Private durable copies for providers that grant only temporary access. */
+internal fun externalSnapshotBase(sourceUri: String): String =
+    MessageDigest.getInstance("SHA-256").digest(sourceUri.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+
+internal fun externalSnapshotName(sourceUri: String, extension: String): String {
+    val normalized = extension.trim().trimStart('.').lowercase()
+    require(
+        normalized.isNotEmpty() &&
+                !normalized.startsWith('.') &&
+                !normalized.contains("..") &&
+                normalized.all { it.isLetterOrDigit() || it == '.' }
+    ) { "Invalid snapshot extension" }
+    return "${externalSnapshotBase(sourceUri)}.$normalized"
+}
+
+internal fun externalPdfSnapshotName(sourceUri: String): String =
+    externalSnapshotName(sourceUri, "pdf")
+
+/**
+ * Private durable copies of books opened through another app. Kept under the
+ * historical `external-pdfs` directory so existing 1.8 snapshots remain valid,
+ * but book files of any supported format may be stored as `<sha256>.<ext>`.
+ */
 @Singleton
 class ExternalPdfSnapshotStore @Inject constructor(private val application: Application) {
     private val mutex = Mutex()
-    private val directory get() = File(application.filesDir, "external-pdfs")
 
-    fun snapshot(sourceUri: String): File? = File(directory, externalPdfSnapshotName(sourceUri))
-        .takeIf { it.isFile && it.length() > 0L }
+    private val directory: File
+        get() = File(application.filesDir, SNAPSHOT_DIRECTORY)
+
+    private val tempDirectory: File
+        get() = File(application.cacheDir, IMPORT_TEMP_DIRECTORY)
+
+    fun snapshot(sourceUri: String): File? {
+        val base = externalSnapshotBase(sourceUri)
+        return directory
+            .listFiles { file ->
+                file.isFile && file.length() > 0L && file.name.startsWith("$base.")
+            }
+            ?.firstOrNull()
+    }
 
     /**
      * Whether an existing snapshot already matches the source of [sourceSize] bytes
@@ -40,14 +72,16 @@ class ExternalPdfSnapshotStore @Inject constructor(private val application: Appl
 
     suspend fun <T> withLock(block: suspend () -> T): T = mutex.withLock { block() }
 
-    /** Call inside [withLock] so deletion and concurrent imports cannot race. */
-    suspend fun save(uri: Uri) = withContext(Dispatchers.IO) {
-        val parent = directory
-        check(parent.isDirectory || parent.mkdirs()) { "Unable to create PDF storage" }
-        val destination = File(parent, externalPdfSnapshotName(uri.toString()))
+    /**
+     * Copies the source to a temporary cache file so its format can be inspected
+     * while the temporary grant is still valid. The caller must commit or delete it.
+     */
+    suspend fun prepare(uri: Uri): File = withContext(Dispatchers.IO) {
+        val parent = tempDirectory
+        check(parent.isDirectory || parent.mkdirs()) { "Unable to create import storage" }
         val temporary = File.createTempFile("import-", ".tmp", parent)
         try {
-            val input = application.contentResolver.openInputStream(uri) ?: error("Unable to read PDF")
+            val input = application.contentResolver.openInputStream(uri) ?: error("Unable to read file")
             input.use { source ->
                 temporary.outputStream().buffered().use { target ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -60,15 +94,34 @@ class ExternalPdfSnapshotStore @Inject constructor(private val application: Appl
                 }
             }
             coroutineContext.ensureActive()
-            check(temporary.length() > 0L) { "Empty PDF" }
-            check(temporary.renameTo(destination)) { "Unable to save PDF" }
-        } finally {
+            check(temporary.length() > 0L) { "Empty file" }
+            temporary
+        } catch (e: Throwable) {
             temporary.delete()
+            throw e
         }
     }
 
-    /** Call inside [withLock] after checking whether another book still uses it. */
+    /**
+     * Moves a prepared temp file into durable storage. Call inside [withLock].
+     */
+    suspend fun commit(sourceUri: String, temporary: File, extension: String): File =
+        withContext(Dispatchers.IO) {
+            val parent = directory
+            check(parent.isDirectory || parent.mkdirs()) { "Unable to create book storage" }
+            val destination = File(parent, externalSnapshotName(sourceUri, extension))
+            if (destination.exists()) destination.delete()
+            if (!temporary.renameTo(destination)) {
+                temporary.copyTo(destination, overwrite = true)
+                temporary.delete()
+            }
+            destination
+        }
+
+    /** Call inside [withLock] so deletion and concurrent imports cannot race. */
     fun delete(sourceUri: String) {
-        File(directory, externalPdfSnapshotName(sourceUri)).delete()
+        val base = externalSnapshotBase(sourceUri)
+        directory.listFiles { file -> file.isFile && file.name.startsWith("$base.") }
+            ?.forEach { it.delete() }
     }
 }

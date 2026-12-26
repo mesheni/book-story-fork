@@ -6,6 +6,8 @@
 
 <resources>
     <string name="pdf_external_open_error">Could not open or save the PDF. Please try again.</string>
+    <string name="book_external_open_error">Could not open this book. Please try again.</string>
+    <string name="external_book_choose_book">Choose a book</string>
     <!-- Basic Strings -->
     <string name="app_name" translatable="false">Book\'s Story</string>
     <string name="default_string">Default</string>
