@@ -226,6 +226,11 @@
     <string name="statistics_export_error">Could not export statistics</string>
     <string name="statistics_clear">Clear statistics</string>
     <string name="statistics_clear_confirm">This only deletes reading statistics. Your reading history and library will not change.</string>
+    <string name="daily_reading_goal">Daily reading goal</string>
+    <string name="daily_reading_goal_desc">Optional daily reading goal in minutes; does not change statistics collection</string>
+    <string name="daily_reading_goal_minutes">Minutes per day</string>
+    <string name="daily_reading_goal_unit">min</string>
+    <string name="statistics_goal_progress">%1$d of %2$d min</string>
 
     <!-- Reader -->
     <string name="font_family_option">Font family</string>

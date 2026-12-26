@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -46,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import ua.acclorite.book_story.R
+import ua.acclorite.book_story.domain.model.statistics.calculateDailyGoalProgress
 import ua.acclorite.book_story.presentation.navigator.Screen
 import ua.acclorite.book_story.ui.navigator.LocalNavigator
 import ua.acclorite.book_story.ui.common.helpers.LocalSettings
@@ -101,6 +103,26 @@ object StatisticsScreen : Screen, Parcelable {
                                 Text(stringResource(R.string.statistics_today), style = MaterialTheme.typography.titleMedium)
                                 Text(formatDuration(summary.todayMillis), style = MaterialTheme.typography.headlineMedium)
                                 Text(stringResource(R.string.statistics_sessions, summary.todaySessions))
+                                val goalProgress = calculateDailyGoalProgress(
+                                    summary.todayMillis,
+                                    settings.dailyReadingGoalMinutes.value
+                                )
+                                if (goalProgress.isEnabled) {
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        stringResource(
+                                            R.string.statistics_goal_progress,
+                                            goalProgress.readMinutes,
+                                            goalProgress.goalMinutes
+                                        ),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    LinearProgressIndicator(
+                                        progress = { goalProgress.fraction },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
                             }
                         }
                     }

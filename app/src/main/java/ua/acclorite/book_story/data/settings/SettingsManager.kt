@@ -32,6 +32,8 @@ import ua.acclorite.book_story.core.language.LanguageUtils
 import ua.acclorite.book_story.core.log.logI
 import ua.acclorite.book_story.data.local.data_store.DataStore
 import ua.acclorite.book_story.data.settings.model.Setting
+import ua.acclorite.book_story.domain.model.statistics.DailyReadingGoalSettings
+import ua.acclorite.book_story.domain.model.statistics.MAX_DAILY_READING_GOAL_MINUTES
 import ua.acclorite.book_story.presentation.browse.model.BrowseLayout
 import ua.acclorite.book_story.presentation.browse.model.BrowseSortOrder
 import ua.acclorite.book_story.presentation.library.model.LibraryLayout
@@ -61,7 +63,7 @@ private const val TAG = "SettingsManager"
 @Singleton
 class SettingsManager @Inject constructor(
     private val dataStore: DataStore
-) {
+) : DailyReadingGoalSettings {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val settingsWriteMutex = Mutex()
     private val restoreValidators = mutableMapOf<String, (Any) -> Unit>()
@@ -120,6 +122,11 @@ class SettingsManager @Inject constructor(
     )
     val readingStatisticsEnabled = setting<Boolean, Boolean>(
         key = booleanPreferencesKey("reading_statistics_enabled"), default = true
+    )
+    val dailyReadingGoalMinutes = setting<Int, Int>(
+        key = intPreferencesKey("daily_reading_goal_minutes"), default = 0,
+        serialize = { it.coerceIn(0, MAX_DAILY_READING_GOAL_MINUTES) },
+        deserialize = { it.coerceIn(0, MAX_DAILY_READING_GOAL_MINUTES) }
     )
     val showNavigationLabels = setting<Boolean, Boolean>(
         key = booleanPreferencesKey("show_navigation_labels"), default = true
@@ -399,6 +406,18 @@ class SettingsManager @Inject constructor(
             dataStore.replaceAll(merged)
             backup.keys.forEach { key -> restoreAppliers.getValue(key)(merged.getValue(key)) }
         }
+    }
+
+    override fun updateGoalMinutes(minutes: Int) {
+        dailyReadingGoalMinutes.update(minutes.coerceIn(0, MAX_DAILY_READING_GOAL_MINUTES))
+    }
+
+    /**
+     * Goal changes must never call this: enabling a goal does not consent to
+     * statistics collection. Kept on the interface for that invariant's test.
+     */
+    override fun setStatisticsEnabled(enabled: Boolean) {
+        readingStatisticsEnabled.update(enabled)
     }
 
     private fun <T, P> setting(

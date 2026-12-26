@@ -180,6 +180,11 @@
 <string name="statistics_export_error">Не удалось экспортировать статистику</string>
 <string name="statistics_clear">Очистить статистику</string>
 <string name="statistics_clear_confirm">Будет удалена только статистика чтения. История открытий и библиотека не изменятся.</string>
+<string name="daily_reading_goal">Цель чтения на день</string>
+<string name="daily_reading_goal_desc">Необязательная цель в минутах в день; сбор статистики не включается</string>
+<string name="daily_reading_goal_minutes">Минут в день</string>
+<string name="daily_reading_goal_unit">мин</string>
+<string name="statistics_goal_progress">%1$d из %2$d мин</string>
 
 <!-- Читалка -->
 <string name="font_family_option">Семейство шрифтов</string>
