@@ -11,4 +11,8 @@ import ua.acclorite.book_story.domain.model.library.Book
 
 interface FileParser {
     suspend fun parse(cachedFile: CachedFile): Book?
+
+    /** A file can contain several books (multi-book FB2.ZIP archives). */
+    suspend fun parseAll(cachedFile: CachedFile): List<Book> =
+        listOfNotNull(parse(cachedFile))
 }

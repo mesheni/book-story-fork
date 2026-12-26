@@ -96,7 +96,7 @@ class ExternalPdfModel @Inject constructor(
                 lastModified = cachedFile.lastModified,
                 isDirectory = false
             )
-        ) ?: error("Unable to parse PDF")
+        ).firstOrNull() ?: error("Unable to parse PDF")
 
         addBookUseCase(
             parsed.first.copy(sourceUri = sourceUri, filePath = externalPdfBookPath(parsed.first.filePath, name)),

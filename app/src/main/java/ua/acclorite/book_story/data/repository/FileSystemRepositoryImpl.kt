@@ -76,19 +76,20 @@ class FileSystemRepositoryImpl @Inject constructor(
         return files
     }
 
-    override suspend fun getBookFromFile(file: File): Result<Pair<Book, CoverImage?>> =
+    override suspend fun getBooksFromFile(file: File): Result<List<Pair<Book, CoverImage?>>> =
         runCatching {
             withContext(Dispatchers.IO) {
                 val cachedFile = fileMapper.toCachedFile(file)
 
-                val book = fileParser.parse(
-                    cachedFile = cachedFile
-                ) ?: throw Exception("Could not parse ${file.name}.")
+                val books = fileParser.parseAll(cachedFile = cachedFile)
+                if (books.isEmpty()) throw Exception("Could not parse ${file.name}.")
                 val coverImage = coverParser.parse(cachedFile = cachedFile)
 
-                return@withContext book.copy(
-                    sourceUri = cachedFile.uri.toString()
-                ) to coverImage
+                return@withContext books.map { book ->
+                    book.copy(
+                        sourceUri = cachedFile.uri.toString()
+                    ) to coverImage
+                }
             }
         }
 }

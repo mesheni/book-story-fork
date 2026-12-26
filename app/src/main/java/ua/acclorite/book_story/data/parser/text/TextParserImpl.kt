@@ -10,7 +10,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ua.acclorite.book_story.core.log.logE
 import ua.acclorite.book_story.data.model.file.CachedFile
+import ua.acclorite.book_story.data.parser.archive.ZipFb2Reader
 import ua.acclorite.book_story.domain.model.reader.ReaderText
+import java.io.ByteArrayInputStream
 import javax.inject.Inject
 
 private const val TAG = "TextParser"
@@ -67,6 +69,35 @@ class TextParserImpl @Inject constructor(
                     logE(TAG, "Wrong file format, could not find supported extension.")
                     emptyList()
                 }
+            }
+        }
+    }
+
+    override suspend fun parseArchive(
+        cachedFile: CachedFile,
+        archiveEntry: String,
+        onProgress: (Float) -> Unit
+    ): List<ReaderText> {
+        if (!cachedFile.canAccess()) {
+            logE(TAG, "File does not exist or no read access is granted.")
+            return emptyList()
+        }
+        val lowerName = cachedFile.name.lowercase().trim()
+        if (!lowerName.endsWith(".fb2.zip") && !lowerName.endsWith(".zip")) {
+            return parse(cachedFile, onProgress)
+        }
+        return withContext(Dispatchers.IO) {
+            val rawFile = cachedFile.rawFile ?: return@withContext emptyList()
+            try {
+                val entries = ZipFb2Reader.readFb2Entries(rawFile)
+                val entry = entries.firstOrNull { it.name == archiveEntry }
+                    ?: return@withContext emptyList()
+                xmlTextParser.parseXmlStream(ByteArrayInputStream(entry.bytes))
+            } catch (e: Exception) {
+                logE(TAG, "Could not parse archive entry with message: ${e.message}.")
+                emptyList()
+            } finally {
+                rawFile.delete()
             }
         }
     }

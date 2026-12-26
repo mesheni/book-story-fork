@@ -13,6 +13,7 @@ object ExtensionsData {
         ".epub",
         ".pdf",
         ".fb2",
+        ".fb2.zip",
         ".txt",
         ".html",
         ".htm",

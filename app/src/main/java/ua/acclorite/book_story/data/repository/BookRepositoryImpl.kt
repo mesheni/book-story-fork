@@ -64,8 +64,14 @@ class BookRepositoryImpl @Inject constructor(
     override suspend fun getText(bookId: Int, onProgress: (Float) -> Unit): Result<List<ReaderText>> {
         return withContext(Dispatchers.IO) {
             getBook(bookId)
-                .mapCatching { fileProvider.getFileFromBook(it).getOrThrow() }
-                .mapCatching { textParser.parse(it, onProgress) }
+                .mapCatching { book ->
+                    val file = fileProvider.getFileFromBook(book).getOrThrow()
+                    if (book.archiveEntry != null) {
+                        textParser.parseArchive(file, book.archiveEntry, onProgress)
+                    } else {
+                        textParser.parse(file, onProgress)
+                    }
+                }
         }
     }
 

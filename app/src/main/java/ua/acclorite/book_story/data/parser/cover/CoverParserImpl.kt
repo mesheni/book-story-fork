@@ -57,6 +57,11 @@ class CoverParserImpl @Inject constructor(
                 txtCoverParser.parse(cachedFile)
             }
 
+            ".zip" -> {
+                // FB2 inside FB2.ZIP has no cover image.
+                null
+            }
+
             else -> {
                 logE(TAG, "Wrong file format, could not find supported extension.")
                 null

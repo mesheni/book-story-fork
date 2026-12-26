@@ -14,6 +14,7 @@ import ua.acclorite.book_story.core.log.logI
 import ua.acclorite.book_story.data.model.file.CachedFile
 import ua.acclorite.book_story.data.parser.document.DocumentParser
 import ua.acclorite.book_story.domain.model.reader.ReaderText
+import java.io.InputStream
 import javax.inject.Inject
 
 private const val TAG = "XmlTextParser"
@@ -25,9 +26,13 @@ class XmlTextParser @Inject constructor(
     override suspend fun parse(cachedFile: CachedFile, onProgress: (Float) -> Unit): List<ReaderText> {
         logI(TAG, "Started XML parsing: ${cachedFile.name}.")
 
+        return parseXmlStream(cachedFile.openInputStream())
+    }
+
+    suspend fun parseXmlStream(stream: InputStream?): List<ReaderText> {
         return try {
-            val readerText = cachedFile.openInputStream()?.use { stream ->
-                documentParser.parseDocument(Jsoup.parse(stream, null, "", Parser.xmlParser()))
+            val readerText = stream?.use { input ->
+                documentParser.parseDocument(Jsoup.parse(input, null, "", Parser.xmlParser()))
             }
 
             yield()

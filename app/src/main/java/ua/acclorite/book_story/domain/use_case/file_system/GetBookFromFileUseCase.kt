@@ -20,17 +20,17 @@ class GetBookFromFileUseCase @Inject constructor(
     private val fileSystemRepository: FileSystemRepository
 ) {
 
-    suspend operator fun invoke(file: File): Pair<Book, CoverImage?>? {
-        logI(TAG, "Getting book from [${file.name}] file.")
+    suspend operator fun invoke(file: File): List<Pair<Book, CoverImage?>> {
+        logI(TAG, "Getting books from [${file.name}] file.")
 
-        return fileSystemRepository.getBookFromFile(file).fold(
+        return fileSystemRepository.getBooksFromFile(file).fold(
             onSuccess = {
-                logI(TAG, "Successfully got [${it.first.title}] book from file.")
+                logI(TAG, "Successfully got [${it.size}] books from file.")
                 it
             },
             onFailure = {
-                logE(TAG, "Could not get book from file with error: ${it.message}")
-                null
+                logE(TAG, "Could not get books from file with error: ${it.message}")
+                emptyList()
             }
         )
     }

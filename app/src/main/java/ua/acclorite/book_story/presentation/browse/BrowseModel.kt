@@ -247,11 +247,11 @@ class BrowseModel @Inject constructor(
                             )
                         }
 
-                        val books = _state.value.files.mapNotNull { file ->
+                        val books = _state.value.files.flatMap { file ->
                             ensureActive()
-                            if (!file.selected) return@mapNotNull null
+                            if (!file.selected) return@flatMap emptyList()
 
-                            val nullableBook = getBookFromFileUseCase(
+                            val parsed = getBookFromFileUseCase(
                                 File(
                                     name = file.name,
                                     uri = file.uri.toString(),
@@ -260,21 +260,27 @@ class BrowseModel @Inject constructor(
                                     lastModified = file.lastModified,
                                     isDirectory = file.isDirectory
                                 )
-                            ).let {
-                                if (it != null) {
-                                    NullableBook.NotNull(it.first, it.second)
-                                } else {
-                                    NullableBook.Null(
-                                        fileName = file.name,
-                                        UIText.StringResource(resId = R.string.error_something_went_wrong)
+                            )
+
+                            if (parsed.isEmpty()) {
+                                listOf(
+                                    SelectableNullableBook(
+                                        data = NullableBook.Null(
+                                            fileName = file.name,
+                                            message = UIText.StringResource(resId = R.string.error_something_went_wrong)
+                                        ),
+                                        selected = true
+                                    )
+                                )
+                            } else {
+                                // Multi-book FB2.ZIP expands into a selectable row per book.
+                                parsed.map { (book, coverImage) ->
+                                    SelectableNullableBook(
+                                        data = NullableBook.NotNull(book, coverImage),
+                                        selected = true
                                     )
                                 }
                             }
-
-                            SelectableNullableBook(
-                                data = nullableBook,
-                                selected = true
-                            )
                         }
 
                         if (books.isEmpty()) {

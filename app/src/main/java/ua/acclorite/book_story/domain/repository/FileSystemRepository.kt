@@ -15,7 +15,7 @@ interface FileSystemRepository {
         query: String = ""
     ): Result<List<File>>
 
-    suspend fun getBookFromFile(
+    suspend fun getBooksFromFile(
         file: File
-    ): Result<Pair<Book, CoverImage?>>
+    ): Result<List<Pair<Book, CoverImage?>>>
 }

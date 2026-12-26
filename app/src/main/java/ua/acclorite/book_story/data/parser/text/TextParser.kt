@@ -15,4 +15,13 @@ interface TextParser {
      * by parsers that extract text per page (currently PDF).
      */
     suspend fun parse(cachedFile: CachedFile, onProgress: (Float) -> Unit = {}): List<ReaderText>
+
+    /**
+     * Parses a book located inside an archive (currently FB2.ZIP).
+     */
+    suspend fun parseArchive(
+        cachedFile: CachedFile,
+        archiveEntry: String,
+        onProgress: (Float) -> Unit = {}
+    ): List<ReaderText> = parse(cachedFile, onProgress)
 }

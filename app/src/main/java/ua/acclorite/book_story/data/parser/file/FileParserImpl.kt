@@ -19,14 +19,27 @@ class FileParserImpl @Inject constructor(
     private val epubFileParser: EpubFileParser,
     private val fb2FileParser: Fb2FileParser,
     private val htmlFileParser: HtmlFileParser,
+    private val fb2ZipFileParser: Fb2ZipFileParser,
 ) : FileParser {
 
-    override suspend fun parse(cachedFile: CachedFile): Book? {
+    override suspend fun parse(cachedFile: CachedFile): Book? =
+        parseAll(cachedFile).firstOrNull()
+
+    override suspend fun parseAll(cachedFile: CachedFile): List<Book> {
         if (!cachedFile.canAccess()) {
             logE(TAG, "File does not exist or no read access is granted.")
-            return null
+            return emptyList()
         }
 
+        val lowerName = cachedFile.name.lowercase().trim()
+        if (lowerName.endsWith(".fb2.zip") || lowerName.endsWith(".zip")) {
+            return fb2ZipFileParser.parseAll(cachedFile)
+        }
+
+        return listOfNotNull(parseSingle(cachedFile))
+    }
+
+    private suspend fun parseSingle(cachedFile: CachedFile): Book? {
         val fileFormat = ".${cachedFile.name.substringAfterLast(".")}".lowercase().trim()
         return when (fileFormat) {
             ".pdf" -> {

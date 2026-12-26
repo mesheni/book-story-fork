@@ -1,0 +1,148 @@
+/*
+ * Book's Story — free and open-source Material You eBook reader.
+ * Copyright (C) 2024-2026 Acclorite
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+package ua.acclorite.book_story.data.parser.archive
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import ua.acclorite.book_story.data.parser.file.Fb2MetadataParser
+import ua.acclorite.book_story.data.parser.file.Fb2ZipFileParser
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class ZipFb2ReaderTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private fun fb2(title: String, author: String = "Достоевский", body: String = "Текст") = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+            <description>
+                <title-info>
+                    <book-title>$title</book-title>
+                    <author><first-name>$author</first-name></author>
+                </title-info>
+            </description>
+            <body><section><p>$body</p></section></body>
+        </FictionBook>
+    """.trimIndent()
+
+    private fun zipFile(entries: List<Pair<String, ByteArray>>): File {
+        val file = File.createTempFile("book", ".fb2.zip", temp.root)
+        ZipOutputStream(FileOutputStream(file)).use { zip ->
+            entries.forEach { (name, bytes) ->
+                zip.putNextEntry(ZipEntry(name))
+                if (!name.endsWith("/")) zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+        return file
+    }
+
+    @Test
+    fun readsSingleFb2Entry() {
+        val content = fb2("Преступление и наказание").toByteArray()
+        val file = zipFile(listOf("crime.fb2" to content))
+        val entries = ZipFb2Reader.readFb2Entries(file)
+        assertEquals(1, entries.size)
+        assertEquals("crime.fb2", entries.single().name)
+        assertTrue(entries.single().bytes.contentEquals(content))
+    }
+
+    @Test
+    fun parsesAllBooksFromMultiBookArchive() {
+        val file = zipFile(
+            listOf(
+                "folder/" to ByteArray(0),
+                "readme.txt" to "not a book".toByteArray(),
+                "crime.fb2" to fb2("Преступление и наказание").toByteArray(),
+                "idiot.fb2" to fb2("Идиот", author = "Фёдор Достоевский").toByteArray()
+            )
+        )
+        val books = Fb2ZipFileParser(Fb2MetadataParser()).parseArchive(file, "/storage/book.fb2.zip")
+        assertEquals(listOf("Преступление и наказание", "Идиот"), books.map { it.title })
+        assertEquals(listOf("crime.fb2", "idiot.fb2"), books.map { it.archiveEntry })
+        assertTrue(books.all { it.filePath == "/storage/book.fb2.zip" })
+        assertTrue(books.all { it.id == 0 })
+        assertEquals("Достоевский", books[0].author.getAsString())
+        assertEquals("Фёдор Достоевский", books[1].author.getAsString())
+    }
+
+    @Test
+    fun rejectsCorruptArchive() {
+        val file = zipFile(listOf("crime.fb2" to fb2("Преступление и наказание").toByteArray()))
+        val bytes = file.readBytes()
+        val truncated = temp.newFile("corrupt.fb2.zip").apply { writeBytes(bytes.copyOf(bytes.size / 2)) }
+        assertThrows(Exception::class.java) { ZipFb2Reader.readFb2Entries(truncated) }
+        assertThrows(Exception::class.java) {
+            Fb2ZipFileParser(Fb2MetadataParser()).parseArchive(truncated, "/lib/corrupt.fb2.zip")
+        }
+    }
+
+    @Test
+    fun rejectsArchiveWithoutFb2EntriesOrWithEmptyEntry() {
+        val noBooks = zipFile(listOf("readme.txt" to "hello".toByteArray()))
+        assertThrows(IllegalArgumentException::class.java) { ZipFb2Reader.readFb2Entries(noBooks) }
+
+        val emptyBook = zipFile(listOf("empty.fb2" to ByteArray(0)))
+        assertThrows(IllegalArgumentException::class.java) { ZipFb2Reader.readFb2Entries(emptyBook) }
+    }
+
+    @Test
+    fun rejectsUnsafeEntryNames() {
+        val traversal = zipFile(listOf("../evil.fb2" to fb2("Evil").toByteArray()))
+        assertThrows(IllegalArgumentException::class.java) { ZipFb2Reader.readFb2Entries(traversal) }
+        val absolute = zipFile(listOf("/evil.fb2" to fb2("Evil").toByteArray()))
+        assertThrows(IllegalArgumentException::class.java) { ZipFb2Reader.readFb2Entries(absolute) }
+    }
+
+    @Test
+    fun rejectsWholeArchiveWhenAnyEntryIsNotValidFb2() {
+        val file = zipFile(
+            listOf(
+                "good.fb2" to fb2("Good book").toByteArray(),
+                "broken.fb2" to "<html><body>not fb2</body></html>".toByteArray()
+            )
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            Fb2ZipFileParser(Fb2MetadataParser()).parseArchive(file, "/storage/book.fb2.zip")
+        }
+    }
+
+    @Test
+    fun metadataParserValidatesFictionBookRoot() {
+        val parser = Fb2MetadataParser()
+        assertEquals(
+            null,
+            parser.parse(
+                ByteArrayInputStream("<html><body>no</body></html>".toByteArray()),
+                fallbackTitle = "fallback",
+                filePath = "/books/x.fb2"
+            )
+        )
+        assertEquals(
+            null,
+            parser.parse(
+                ByteArrayInputStream("not xml at all".toByteArray()),
+                fallbackTitle = "fallback",
+                filePath = "/books/x.fb2"
+            )
+        )
+        val noTitle = parser.parse(
+            ByteArrayInputStream("<FictionBook><body><section><p>Hi</p></section></body></FictionBook>".toByteArray()),
+            fallbackTitle = "fallback",
+            filePath = "/books/x.fb2"
+        )
+        assertEquals("fallback", noTitle?.title)
+    }
+}
