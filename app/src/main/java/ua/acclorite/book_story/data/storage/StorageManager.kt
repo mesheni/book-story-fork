@@ -36,7 +36,7 @@ class StorageManager @Inject constructor(
         StorageUsage(
             cacheBytes = directoryBytes(application.cacheDir),
             bookCopyBytes = directoryBytes(externalDir) + directoryBytes(restoredDir),
-            removableBookCopyBytes = removableBookCopyBytes(snapshotEntries) { uri -> isSourceAccessible(uri) },
+            removableBookCopyBytes = removableBookCopyBytes(snapshotEntries) { uri -> hasDurableSourceAccess(uri) },
             userDataBytes = databaseBytes() +
                     directoryBytes(File(application.filesDir, "datastore")) +
                     directoryBytes(File(application.filesDir, "covers"))
@@ -68,7 +68,7 @@ class StorageManager @Inject constructor(
         var freed = 0L
         files.forEach { file ->
             val sourceUri = sourceByBase[file.name.substringBefore('.')]
-            if (sourceUri != null && isSourceAccessible(sourceUri)) {
+            if (sourceUri != null && hasDurableSourceAccess(sourceUri)) {
                 val length = file.length()
                 if (file.delete()) freed += length
             }
@@ -76,13 +76,19 @@ class StorageManager @Inject constructor(
         freed
     }
 
-    private fun isSourceAccessible(sourceUri: String): Boolean = runCatching {
-        val uri = Uri.parse(sourceUri)
-        val persisted = application.contentResolver.persistedUriPermissions
-            .any { it.uri == uri && it.isReadPermission }
-        if (persisted) return@runCatching true
-        application.contentResolver.openInputStream(uri)?.use { true } ?: false
-    }.getOrDefault(false)
+    private fun hasDurableSourceAccess(sourceUri: String): Boolean {
+        val persistedReadUris = application.contentResolver.persistedUriPermissions
+            .filter { it.isReadPermission }
+            .map { it.uri.toString() }
+            .toSet()
+        return isDurableSourceAccessible(sourceUri, persistedReadUris) { fileUri ->
+            runCatching {
+                val path = Uri.parse(fileUri).path ?: return@runCatching false
+                val file = File(path)
+                file.isFile && file.canRead()
+            }.getOrDefault(false)
+        }
+    }
 
     private fun databaseBytes(): Long {
         val path = application.getDatabasePath("book_db") ?: return 0L

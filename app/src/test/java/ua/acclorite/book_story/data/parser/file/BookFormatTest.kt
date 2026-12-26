@@ -8,6 +8,7 @@ package ua.acclorite.book_story.data.parser.file
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import ua.acclorite.book_story.presentation.main.externalBookPath
 import ua.acclorite.book_story.presentation.main.externalPdfBookPath
@@ -80,6 +81,12 @@ class BookFormatTest {
     fun extensionWinsOverWeakMimeButNotMagic() {
         assertEquals(BookFormat.MARKDOWN, resolveBookFormat("notes.md", "text/plain", "plain".toByteArray()))
         assertEquals(BookFormat.PDF, resolveBookFormat("document", "text/plain", pdfMagic))
+    }
+
+    @Test
+    fun supportedExtensionListIncludesEveryOpenableFormat() {
+        val extensions = ua.acclorite.book_story.core.data.ExtensionsData.fileExtensions
+        assertTrue(extensions.containsAll(listOf(".epub", ".pdf", ".fb2", ".fb2.zip", ".txt", ".html", ".htm", ".md", ".markdown")))
     }
 
     @Test

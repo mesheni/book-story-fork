@@ -17,7 +17,8 @@ object ExtensionsData {
         ".txt",
         ".html",
         ".htm",
-        ".md"
+        ".md",
+        ".markdown"
     )
 
     val imageExtensions = persistentListOf(

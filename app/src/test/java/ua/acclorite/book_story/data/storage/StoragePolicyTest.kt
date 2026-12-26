@@ -7,6 +7,8 @@
 package ua.acclorite.book_story.data.storage
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -42,6 +44,39 @@ class StoragePolicyTest {
         assertEquals(100L, removable)
         assertEquals(0L, removableBookCopyBytes(entries) { false })
         assertEquals(0L, removableBookCopyBytes(emptyList()) { true })
+    }
+
+    @Test
+    fun onlyDurableSourceAccessMakesBookCopiesRemovable() {
+        assertTrue(
+            isDurableSourceAccessible(
+                sourceUri = "content://provider/book.pdf",
+                persistedReadUris = setOf("content://provider/book.pdf"),
+                canReadFile = { false }
+            )
+        )
+        // A temporary read grant (not persisted) is not a durable source.
+        assertFalse(
+            isDurableSourceAccessible(
+                sourceUri = "content://provider/temp.pdf",
+                persistedReadUris = emptySet(),
+                canReadFile = { false }
+            )
+        )
+        assertTrue(
+            isDurableSourceAccessible(
+                sourceUri = "file:///storage/book.epub",
+                persistedReadUris = emptySet(),
+                canReadFile = { true }
+            )
+        )
+        assertFalse(
+            isDurableSourceAccessible(
+                sourceUri = "file:///storage/book.epub",
+                persistedReadUris = emptySet(),
+                canReadFile = { false }
+            )
+        )
     }
 
     @Test

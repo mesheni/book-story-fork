@@ -65,6 +65,10 @@ class TextParserImpl @Inject constructor(
                     htmlTextParser.parse(cachedFile)
                 }
 
+                ".markdown" -> {
+                    htmlTextParser.parse(cachedFile)
+                }
+
                 else -> {
                     logE(TAG, "Wrong file format, could not find supported extension.")
                     emptyList()

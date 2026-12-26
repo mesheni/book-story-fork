@@ -58,7 +58,7 @@ class BackupModel @Inject constructor(
                 val file = files[id] ?: return@map row
                 require(file.length() > 0) { "Empty book file" }
                 val path = (row.getValue("filePath") as BackupValue.Text).value
-                val ext = path.substringAfterLast('.', "").lowercase().takeIf { it in setOf("pdf", "epub", "fb2", "zip", "txt", "html", "htm", "md") } ?: error("Unsupported book format")
+                val ext = path.substringAfterLast('.', "").lowercase().takeIf { it in setOf("pdf", "epub", "fb2", "zip", "txt", "html", "htm", "md", "markdown") } ?: error("Unsupported book format")
                 val named = File(directory, "$id.$ext")
                 check(file.renameTo(named))
                 val localUri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", named)

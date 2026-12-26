@@ -57,6 +57,10 @@ class CoverParserImpl @Inject constructor(
                 txtCoverParser.parse(cachedFile)
             }
 
+            ".markdown" -> {
+                txtCoverParser.parse(cachedFile)
+            }
+
             ".zip" -> {
                 // FB2 inside FB2.ZIP has no cover image.
                 null

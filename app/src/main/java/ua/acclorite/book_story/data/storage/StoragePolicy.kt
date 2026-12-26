@@ -39,6 +39,20 @@ fun removableBookCopyBytes(
         .sumOf { it.file.length() }
 }
 
+/**
+ * Only a persisted read grant (or an existing readable local file) is a durable
+ * source. A temporary content URI grant disappears and cannot justify deleting
+ * the app's private snapshot copy.
+ */
+fun isDurableSourceAccessible(
+    sourceUri: String,
+    persistedReadUris: Set<String>,
+    canReadFile: (String) -> Boolean
+): Boolean {
+    if (sourceUri in persistedReadUris) return true
+    return sourceUri.startsWith("file:") && canReadFile(sourceUri)
+}
+
 fun formatStorageSize(bytes: Long): String {
     val safe = bytes.coerceAtLeast(0L)
     if (safe < 1024L) return "$safe B"
