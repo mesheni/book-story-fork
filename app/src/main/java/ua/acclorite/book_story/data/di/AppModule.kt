@@ -22,9 +22,11 @@ import org.commonmark.node.HtmlBlock
 import org.commonmark.node.IndentedCodeBlock
 import org.commonmark.node.ThematicBreak
 import org.commonmark.parser.Parser
+import ua.acclorite.book_story.data.backup.AutoBackupTempDirectory
 import ua.acclorite.book_story.data.local.room.BookDatabase
 import ua.acclorite.book_story.data.local.room.DatabaseHelper
 import ua.acclorite.book_story.domain.service.ReadingSessionTrackerScope
+import java.io.File
 import javax.inject.Singleton
 
 @Module
@@ -55,6 +57,12 @@ object AppModule {
     @ReadingSessionTrackerScope
     fun provideReadingSessionTrackerScope(): CoroutineScope =
         CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Provides
+    @Singleton
+    @AutoBackupTempDirectory
+    fun provideAutoBackupTempDirectory(app: Application): File =
+        File(app.cacheDir, "auto-backup")
 
     @Provides
     @Singleton

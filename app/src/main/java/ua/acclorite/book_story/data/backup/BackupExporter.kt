@@ -21,13 +21,17 @@ data class BackupExportResult(
 )
 
 /** Shared backup writer used by both manual export and periodic automatic backups. */
+interface BackupExportWriter {
+    suspend fun export(output: OutputStream, includeBooks: Boolean): BackupExportResult
+}
+
 @Singleton
 class BackupExporter @Inject constructor(
     private val snapshotReader: BackupSnapshotReader,
     private val books: BookRepository,
     private val application: Application
-) {
-    suspend fun export(output: OutputStream, includeBooks: Boolean): BackupExportResult =
+) : BackupExportWriter {
+    override suspend fun export(output: OutputStream, includeBooks: Boolean): BackupExportResult =
         withContext(Dispatchers.IO) {
             val snapshot = snapshotReader.read()
             val metadata = encodeBackupMetadata(snapshot).toByteArray(Charsets.UTF_8)

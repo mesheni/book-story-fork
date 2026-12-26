@@ -8,8 +8,16 @@ package ua.acclorite.book_story
 
 import android.app.Application
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import ua.acclorite.book_story.core.crash.CrashHandler
+import ua.acclorite.book_story.data.backup.BackupScheduler
+import ua.acclorite.book_story.data.settings.SettingsManager
 import java.io.File
+import javax.inject.Inject
 import kotlin.concurrent.thread
 
 private val uuidName = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -24,10 +32,22 @@ internal fun isStaleCacheFile(name: String): Boolean =
 
 @HiltAndroidApp
 class Application : Application() {
+    @Inject
+    lateinit var settings: SettingsManager
+
+    @Inject
+    lateinit var backupScheduler: BackupScheduler
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onCreate() {
         super.onCreate()
         Thread.setDefaultUncaughtExceptionHandler(CrashHandler(this))
         clearStaleCache(cacheDir)
+        appScope.launch {
+            settings.initialized.first { it }
+            backupScheduler.sync()
+        }
     }
 
     private fun clearStaleCache(directory: File) {

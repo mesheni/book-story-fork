@@ -128,6 +128,23 @@ class SettingsManager @Inject constructor(
         serialize = { it.coerceIn(0, MAX_DAILY_READING_GOAL_MINUTES) },
         deserialize = { it.coerceIn(0, MAX_DAILY_READING_GOAL_MINUTES) }
     )
+    val backupAutoEnabled = setting<Boolean, Boolean>(
+        key = booleanPreferencesKey("backup_auto_enabled"), default = false
+    )
+    val backupFolderUri = setting<String, String>(
+        key = stringPreferencesKey("backup_folder_uri"), default = ""
+    )
+    val backupIntervalHours = setting<Int, Int>(
+        key = intPreferencesKey("backup_interval_hours"), default = 24,
+        serialize = { it.coerceIn(1, 720) }, deserialize = { it.coerceIn(1, 720) }
+    )
+    val backupKeepCount = setting<Int, Int>(
+        key = intPreferencesKey("backup_keep_count"), default = 3,
+        serialize = { it.coerceIn(1, 50) }, deserialize = { it.coerceIn(1, 50) }
+    )
+    val backupIncludeBooks = setting<Boolean, Boolean>(
+        key = booleanPreferencesKey("backup_include_books"), default = false
+    )
     val showNavigationLabels = setting<Boolean, Boolean>(
         key = booleanPreferencesKey("show_navigation_labels"), default = true
     )

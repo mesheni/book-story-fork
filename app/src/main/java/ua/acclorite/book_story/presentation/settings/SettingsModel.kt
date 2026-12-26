@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import ua.acclorite.book_story.data.backup.BackupScheduler
 import ua.acclorite.book_story.data.settings.SettingsManager
 import ua.acclorite.book_story.domain.model.reader.ColorPreset
 import ua.acclorite.book_story.domain.use_case.category.AddCategoryUseCase
@@ -56,7 +57,8 @@ class SettingsModel @Inject constructor(
     private val updateCategoriesOrderUseCase: UpdateCategoriesOrderUseCase,
     private val deleteCategoryUseCase: DeleteCategoryUseCase,
     private val readingSessionTracker: ReadingSessionTracker,
-    private val settings: SettingsManager
+    private val settings: SettingsManager,
+    private val backupScheduler: BackupScheduler
 ) : ViewModel() {
 
     private val mutex = Mutex()
@@ -74,6 +76,7 @@ class SettingsModel @Inject constructor(
 
     suspend fun refreshAfterRestore() {
         readingSessionTracker.setEnabled(settings.readingStatisticsEnabled.lastValue)
+        backupScheduler.sync()
         val presets = getColorPresetsUseCase()
         val categories = getCategoriesUseCase()
         _state.update { it.copy(colorPresets = presets, selectedColorPreset = presets.getSelectedColorPreset(), categories = categories) }

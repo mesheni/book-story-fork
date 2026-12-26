@@ -4,6 +4,9 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -12,7 +15,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
-import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +41,24 @@ fun BackupOption() {
     var busy by remember { mutableStateOf(false) }
     var includeBooks by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<BackupModel.PreparedBackup?>(null) }
+    var restoreAfterSave by remember { mutableStateOf<BackupModel.PreparedBackup?>(null) }
+
+    fun restorePrepared(prepared: BackupModel.PreparedBackup) {
+        pending = null
+        scope.launch {
+            busy = true
+            try {
+                model.restore(prepared)
+                settingsModel.refreshAfterRestore()
+                Toast.makeText(context, R.string.backup_import_success, Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                model.discard()
+                Toast.makeText(context, R.string.backup_import_error, Toast.LENGTH_LONG).show()
+            } finally { busy = false }
+        }
+    }
+
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) scope.launch {
             busy = true
@@ -48,6 +68,36 @@ fun BackupOption() {
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 Toast.makeText(context, R.string.backup_export_error, Toast.LENGTH_LONG).show()
+            } finally { busy = false }
+        }
+    }
+    val preRestoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val prepared = restoreAfterSave
+        restoreAfterSave = null
+        if (uri == null || prepared == null) {
+            model.discard()
+            return@rememberLauncherForActivityResult
+        }
+        pending = null
+        scope.launch {
+            busy = true
+            try {
+                model.export(uri, includeBooks)
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                model.discard()
+                Toast.makeText(context, R.string.backup_export_error, Toast.LENGTH_LONG).show()
+                busy = false
+                return@launch
+            }
+            try {
+                model.restore(prepared)
+                settingsModel.refreshAfterRestore()
+                Toast.makeText(context, R.string.backup_import_success, Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                model.discard()
+                Toast.makeText(context, R.string.backup_import_error, Toast.LENGTH_LONG).show()
             } finally { busy = false }
         }
     }
@@ -62,25 +112,37 @@ fun BackupOption() {
         }
     }
     pending?.let { prepared ->
+        val totalBooks = prepared.snapshot.tables["BookEntity"].orEmpty().size
         AlertDialog(
             onDismissRequest = { pending = null; model.discard() },
             title = { Text(stringResource(R.string.backup_import)) },
-            text = { Text(stringResource(R.string.backup_import_confirm, prepared.snapshot.tables["BookEntity"].orEmpty().size, prepared.bookCount)) },
-            confirmButton = { TextButton(onClick = {
-                pending = null
-                scope.launch {
-                    busy = true
-                    try {
-                        model.restore(prepared)
-                        settingsModel.refreshAfterRestore()
-                        Toast.makeText(context, R.string.backup_import_success, Toast.LENGTH_LONG).show()
-                    } catch (error: Exception) {
-                        if (error is kotlinx.coroutines.CancellationException) throw error
-                        model.discard()
-                        Toast.makeText(context, R.string.backup_import_error, Toast.LENGTH_LONG).show()
-                    } finally { busy = false }
+            text = {
+                Column {
+                    Text(stringResource(R.string.backup_import_confirm, totalBooks, prepared.bookCount))
+                    if (totalBooks > 0 && prepared.bookCount == 0) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.backup_restore_no_book_files),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    } else if (totalBooks > prepared.bookCount) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(stringResource(R.string.backup_restore_missing_book_files, totalBooks - prepared.bookCount))
+                    }
                 }
-            }) { Text(stringResource(R.string.backup_import)) } },
+            },
+            confirmButton = {
+                Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    TextButton(enabled = !busy, onClick = {
+                        pending = null
+                        restoreAfterSave = prepared
+                        preRestoreLauncher.launch("bookstory-backup-current.zip")
+                    }) { Text(stringResource(R.string.backup_save_current_and_restore)) }
+                    TextButton(enabled = !busy, onClick = { restorePrepared(prepared) }) {
+                        Text(stringResource(R.string.backup_import))
+                    }
+                }
+            },
             dismissButton = { TextButton(onClick = { pending = null; model.discard() }) { Text(stringResource(R.string.cancel)) } }
         )
     }

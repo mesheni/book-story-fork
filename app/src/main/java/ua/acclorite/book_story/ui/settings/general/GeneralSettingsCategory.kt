@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import ua.acclorite.book_story.ui.settings.general.components.AppLanguageOption
+import ua.acclorite.book_story.ui.settings.general.components.AutoBackupOption
 import ua.acclorite.book_story.ui.settings.general.components.DailyReadingGoalOption
 import ua.acclorite.book_story.ui.settings.general.components.DoublePressExitOption
 import ua.acclorite.book_story.ui.settings.general.components.ReadingStatisticsOption
@@ -46,6 +47,8 @@ fun LazyListScope.GeneralSettingsCategory(
     }
 
     item { BackupOption() }
+
+    item { AutoBackupOption() }
 
     item {
         Spacer(modifier = Modifier.height(bottomPadding))

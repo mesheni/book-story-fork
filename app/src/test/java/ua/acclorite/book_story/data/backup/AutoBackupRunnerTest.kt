@@ -1,0 +1,264 @@
+/*
+ * Book's Story — free and open-source Material You eBook reader.
+ * Copyright (C) 2024-2026 Acclorite
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+package ua.acclorite.book_story.data.backup
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.time.ZoneOffset
+
+class AutoBackupRunnerTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private class FakeExportWriter(val fail: Boolean = false) : BackupExportWriter {
+        var includeBooksRequested: Boolean? = null
+        var calls = 0
+
+        override suspend fun export(output: OutputStream, includeBooks: Boolean): BackupExportResult {
+            calls++
+            includeBooksRequested = includeBooks
+            if (fail) throw IOException("export failed")
+            val metadata = encodeBackupMetadata(
+                BackupSnapshot(
+                    tables = mapOf("BookEntity" to listOf(mapOf("id" to BackupValue.Integer(1)))),
+                    preferences = mapOf("reading_statistics_enabled" to BackupValue.Flag(true))
+                )
+            ).toByteArray(Charsets.UTF_8)
+            val ids = if (includeBooks) listOf(1L) else emptyList()
+            writeBackupBundle(output, metadata, ids) { id ->
+                ByteArrayInputStream("book-$id".toByteArray())
+            }
+            return BackupExportResult(includeBooks, ids.toSet())
+        }
+    }
+
+    private class FakeFolderStore : BackupFolderStore {
+        var accessible = true
+        var writeError: Exception? = null
+        val files = linkedMapOf<String, Pair<String, ByteArray>>()
+        val deleted = mutableListOf<String>()
+        var folderCalls = 0
+        private var nextId = 1
+
+        fun addExisting(name: String, bytes: ByteArray = "old-archive".toByteArray()) {
+            files["old-${nextId++}"] = name to bytes
+        }
+
+        override suspend fun hasAccess(folderUri: String): Boolean {
+            folderCalls++
+            return accessible
+        }
+
+        override suspend fun list(folderUri: String): List<BackupFolderEntry> {
+            folderCalls++
+            return files.map { (id, value) ->
+                BackupFolderEntry(documentId = id, name = value.first, size = value.second.size.toLong())
+            }
+        }
+
+        override suspend fun write(
+            folderUri: String,
+            name: String,
+            write: suspend (OutputStream) -> Unit
+        ): String {
+            folderCalls++
+            writeError?.let { throw it }
+            val out = ByteArrayOutputStream()
+            write(out)
+            val id = "new-${nextId++}"
+            files[id] = name to out.toByteArray()
+            return id
+        }
+
+        override suspend fun read(
+            folderUri: String,
+            documentId: String,
+            read: suspend (InputStream) -> Unit
+        ) {
+            folderCalls++
+            read(ByteArrayInputStream(files.getValue(documentId).second))
+        }
+
+        override suspend fun delete(folderUri: String, documentId: String) {
+            folderCalls++
+            deleted.add(documentId)
+            files.remove(documentId)
+        }
+
+        fun names() = files.values.map { it.first }.toSet()
+    }
+
+    private class FakeValidator : BackupArchiveSnapshotValidator {
+        var calls = 0
+        var throwOnCall: Int? = null
+        override suspend fun validateSnapshot(snapshot: BackupSnapshot) {
+            calls++
+            if (calls == throwOnCall) error("invalid archive")
+        }
+    }
+
+    private class FakeStatus : BackupStatusSink {
+        val successes = mutableListOf<Long>()
+        val failures = mutableListOf<String>()
+        override fun recordSuccess(timestamp: Long) {
+            successes.add(timestamp)
+        }
+        override fun recordFailure(reason: String) {
+            failures.add(reason)
+        }
+    }
+
+    private val now = 1_800_000_000_000L // 2027-01-15 08:00 UTC
+    private val config = AutoBackupConfig(
+        enabled = true,
+        folderUri = "content://tree/backups",
+        intervalHours = 24,
+        keepCount = 2,
+        includeBooks = true
+    )
+
+    private fun runner(
+        exporter: FakeExportWriter = FakeExportWriter(),
+        folder: FakeFolderStore = FakeFolderStore(),
+        status: FakeStatus = FakeStatus(),
+        validator: FakeValidator = FakeValidator()
+    ) = AutoBackupRunner(exporter, folder, status, validator, temp.root)
+
+    @Test
+    fun successVerifiesThenWritesReadsBackAndPrunesOldArchives(): Unit = runBlocking {
+        val folder = FakeFolderStore().apply {
+            addExisting("bookstory-backup-20261225-030000.zip")
+            addExisting("bookstory-backup-20261224-030000.zip")
+            addExisting("notes.txt")
+        }
+        val status = FakeStatus()
+        val validator = FakeValidator()
+        val exporter = FakeExportWriter()
+
+        val outcome = runner(exporter, folder, status, validator).run(config, now, ZoneOffset.UTC)
+
+        assertEquals(AutoBackupOutcome.Success("bookstory-backup-20270115-080000.zip"), outcome)
+        assertEquals(true, exporter.includeBooksRequested)
+        assertEquals(2, validator.calls) // temp archive + read-back from folder
+        assertEquals(listOf(now), status.successes)
+        assertTrue(status.failures.isEmpty())
+        assertEquals(
+            setOf(
+                "bookstory-backup-20270115-080000.zip",
+                "bookstory-backup-20261225-030000.zip",
+                "notes.txt"
+            ),
+            folder.names()
+        )
+        assertEquals(emptyList<Any>(), temp.root.listFiles()?.toList().orEmpty())
+    }
+
+    @Test
+    fun validationFailureKeepsOldArchivesAndRecordsReason(): Unit = runBlocking {
+        val folder = FakeFolderStore().apply { addExisting("bookstory-backup-20261225-030000.zip") }
+        val status = FakeStatus()
+        val validator = FakeValidator().apply { throwOnCall = 1 }
+
+        val outcome = runner(folder = folder, status = status, validator = validator).run(config, now, ZoneOffset.UTC)
+
+        assertEquals(AutoBackupOutcome.Failure(BackupErrors.VALIDATION_FAILED), outcome)
+        assertEquals(setOf("bookstory-backup-20261225-030000.zip"), folder.names())
+        assertTrue(folder.deleted.isEmpty())
+        assertEquals(listOf(BackupErrors.VALIDATION_FAILED), status.failures)
+        assertTrue(status.successes.isEmpty())
+        assertEquals(emptyList<Any>(), temp.root.listFiles()?.toList().orEmpty())
+    }
+
+    @Test
+    fun writeFailureLeavesExistingArchivesUntouched(): Unit = runBlocking {
+        val folder = FakeFolderStore().apply {
+            addExisting("bookstory-backup-20261225-030000.zip")
+            writeError = IOException("no space left")
+        }
+        val status = FakeStatus()
+
+        val outcome = runner(folder = folder, status = status).run(config, now, ZoneOffset.UTC)
+
+        assertEquals(AutoBackupOutcome.Failure(BackupErrors.WRITE_FAILED), outcome)
+        assertEquals(setOf("bookstory-backup-20261225-030000.zip"), folder.names())
+        assertTrue(folder.deleted.isEmpty())
+        assertEquals(listOf(BackupErrors.WRITE_FAILED), status.failures)
+    }
+
+    @Test
+    fun readBackValidationFailureDeletesOnlyNewArchive(): Unit = runBlocking {
+        val folder = FakeFolderStore().apply { addExisting("bookstory-backup-20261225-030000.zip") }
+        val status = FakeStatus()
+        val validator = FakeValidator().apply { throwOnCall = 2 }
+
+        val outcome = runner(folder = folder, status = status, validator = validator).run(config, now, ZoneOffset.UTC)
+
+        assertEquals(AutoBackupOutcome.Failure(BackupErrors.VALIDATION_FAILED), outcome)
+        assertEquals(setOf("bookstory-backup-20261225-030000.zip"), folder.names())
+        assertEquals(1, folder.deleted.size)
+        assertEquals(listOf(BackupErrors.VALIDATION_FAILED), status.failures)
+        assertEquals(emptyList<Any>(), temp.root.listFiles()?.toList().orEmpty())
+    }
+
+    @Test
+    fun accessRevokedFailsWithoutTouchingFolder(): Unit = runBlocking {
+        val folder = FakeFolderStore().apply {
+            accessible = false
+            addExisting("bookstory-backup-20261225-030000.zip")
+        }
+        val status = FakeStatus()
+
+        val outcome = runner(folder = folder, status = status).run(config, now, ZoneOffset.UTC)
+
+        assertEquals(AutoBackupOutcome.Failure(BackupErrors.ACCESS_REVOKED), outcome)
+        assertEquals(setOf("bookstory-backup-20261225-030000.zip"), folder.names())
+        assertTrue(folder.deleted.isEmpty())
+        assertEquals(listOf(BackupErrors.ACCESS_REVOKED), status.failures)
+    }
+
+    @Test
+    fun missingFolderAndExportFailureRecordReasons(): Unit = runBlocking {
+        val status = FakeStatus()
+        val folder = FakeFolderStore()
+        val noFolder = runner(FakeExportWriter(), folder, status).run(config.copy(folderUri = ""), now, ZoneOffset.UTC)
+        assertEquals(AutoBackupOutcome.Failure(BackupErrors.NO_FOLDER), noFolder)
+        assertEquals(listOf(BackupErrors.NO_FOLDER), status.failures)
+
+        val exportStatus = FakeStatus()
+        val exportOutcome = runner(FakeExportWriter(fail = true), FakeFolderStore(), exportStatus)
+            .run(config, now, ZoneOffset.UTC)
+        assertEquals(AutoBackupOutcome.Failure(BackupErrors.EXPORT_FAILED), exportOutcome)
+        assertEquals(listOf(BackupErrors.EXPORT_FAILED), exportStatus.failures)
+    }
+
+    @Test
+    fun archiveWithoutBooksSkipsBookEntriesAndStillSucceeds(): Unit = runBlocking {
+        val folder = FakeFolderStore()
+        val status = FakeStatus()
+        val exporter = FakeExportWriter()
+        val validator = FakeValidator()
+
+        val outcome = runner(exporter, folder, status, validator)
+            .run(config.copy(includeBooks = false), now, ZoneOffset.UTC)
+
+        assertEquals(AutoBackupOutcome.Success("bookstory-backup-20270115-080000.zip"), outcome)
+        assertEquals(false, exporter.includeBooksRequested)
+        assertEquals(2, validator.calls)
+        assertEquals(1, folder.names().size)
+        assertFalse(folder.names().any { it == "notes.txt" })
+    }
+}

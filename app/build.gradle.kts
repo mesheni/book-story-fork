@@ -138,6 +138,9 @@ dependencies {
     // Datastore (Settings)
     implementation("androidx.datastore:datastore-preferences:1.1.7")
 
+    // Periodic background backups
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
+
     // Splash Screen API
     implementation("androidx.core:core-splashscreen:1.0.1")
 

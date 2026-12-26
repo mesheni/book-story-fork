@@ -13,7 +13,10 @@ class BackupSnapshotReader @Inject constructor(
     private val dataStore: DataStore
 ) {
     suspend fun read(): BackupSnapshot = withContext(Dispatchers.IO) {
-        val preferences = dataStore.snapshot().mapValues { (_, value) ->
+        // The SAF folder URI is device-local and is never restored from a backup.
+        val preferences = dataStore.snapshot()
+            .filterKeys { it !in EXCLUDED_PREFERENCE_KEYS }
+            .mapValues { (_, value) ->
             when (value) {
                 is Boolean -> BackupValue.Flag(value)
                 is Int -> BackupValue.Int32(value)
@@ -47,5 +50,6 @@ class BackupSnapshotReader @Inject constructor(
 
     companion object {
         val TABLES = listOf("BookEntity", "HistoryEntity", "CategoryEntity", "ColorPresetEntity", "ReadingSessionEntity", "NoteEntity", "BookmarkEntity")
+        val EXCLUDED_PREFERENCE_KEYS = setOf("backup_folder_uri")
     }
 }

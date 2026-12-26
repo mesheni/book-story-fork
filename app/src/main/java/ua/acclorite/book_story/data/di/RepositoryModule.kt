@@ -10,6 +10,14 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import ua.acclorite.book_story.data.backup.BackupArchiveSnapshotValidator
+import ua.acclorite.book_story.data.backup.BackupExportWriter
+import ua.acclorite.book_story.data.backup.BackupExporter
+import ua.acclorite.book_story.data.backup.BackupFolderStore
+import ua.acclorite.book_story.data.backup.BackupStatusSink
+import ua.acclorite.book_story.data.backup.BackupStatusStore
+import ua.acclorite.book_story.data.backup.DefaultBackupArchiveSnapshotValidator
+import ua.acclorite.book_story.data.backup.SafBackupFolderStore
 import ua.acclorite.book_story.data.local.data_store.DataStore
 import ua.acclorite.book_story.data.local.data_store.DataStoreImpl
 import ua.acclorite.book_story.data.mapper.book.BookMapper
@@ -190,4 +198,28 @@ abstract class RepositoryModule {
     abstract fun bindTextParser(
         textParserImpl: TextParserImpl
     ): TextParser
+
+    @Binds
+    @Singleton
+    abstract fun bindBackupExportWriter(
+        backupExporter: BackupExporter
+    ): BackupExportWriter
+
+    @Binds
+    @Singleton
+    abstract fun bindBackupFolderStore(
+        safBackupFolderStore: SafBackupFolderStore
+    ): BackupFolderStore
+
+    @Binds
+    @Singleton
+    abstract fun bindBackupStatusSink(
+        backupStatusStore: BackupStatusStore
+    ): BackupStatusSink
+
+    @Binds
+    @Singleton
+    abstract fun bindBackupArchiveSnapshotValidator(
+        defaultBackupArchiveSnapshotValidator: DefaultBackupArchiveSnapshotValidator
+    ): BackupArchiveSnapshotValidator
 }

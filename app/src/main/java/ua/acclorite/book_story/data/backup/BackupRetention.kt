@@ -35,3 +35,18 @@ fun retentionDeleteCandidates(names: List<String>, keepCount: Int): List<String>
     val archives = names.filter(::isBackupArchiveName).sorted()
     return archives.dropLast(keep)
 }
+
+fun chooseArchiveName(
+    existingNames: Set<String>,
+    now: Long,
+    zone: ZoneId = ZoneId.systemDefault()
+): String {
+    val base = backupArchiveName(now, zone)
+    if (base !in existingNames) return base
+    var disambiguator = 1
+    while (true) {
+        val candidate = backupArchiveName(now, zone, disambiguator)
+        if (candidate !in existingNames) return candidate
+        disambiguator++
+    }
+}

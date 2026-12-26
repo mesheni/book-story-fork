@@ -74,4 +74,21 @@ class BackupRetentionTest {
             backupArchiveName(1_800_000_000_000L, ZoneOffset.UTC, disambiguator = 1)
         )
     }
+
+    @Test
+    fun choosesNextFreeArchiveName() {
+        val base = backupArchiveName(1_800_000_000_000L, ZoneOffset.UTC)
+        assertEquals(
+            "bookstory-backup-20270115-080000-1.zip",
+            chooseArchiveName(setOf(base), 1_800_000_000_000L, ZoneOffset.UTC)
+        )
+        assertEquals(
+            "bookstory-backup-20270115-080000-2.zip",
+            chooseArchiveName(
+                setOf(base, "bookstory-backup-20270115-080000-1.zip"),
+                1_800_000_000_000L,
+                ZoneOffset.UTC
+            )
+        )
+    }
 }

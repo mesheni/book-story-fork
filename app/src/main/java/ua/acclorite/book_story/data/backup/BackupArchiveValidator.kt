@@ -68,11 +68,9 @@ suspend fun validateBackupBundle(
         .mapNotNull { (it["id"] as? BackupValue.Integer)?.value }
         .toSet()
 
+    require(seenBooks.all { it in bookIdsInMetadata }) { "Archive has books missing from metadata" }
     if (expectedBookIds != null) {
-        require(bookIdsInMetadata == expectedBookIds) { "Archive metadata books do not match" }
         require(seenBooks == expectedBookIds) { "Archive book entries do not match" }
-    } else {
-        require(seenBooks.all { it in bookIdsInMetadata }) { "Archive has books missing from metadata" }
     }
 
     validateSnapshot(snapshot)
