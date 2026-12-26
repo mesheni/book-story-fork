@@ -492,6 +492,17 @@
     <string name="backup_error_validation_failed">new archive failed verification</string>
     <string name="backup_error_write_failed">could not write the archive</string>
     <string name="backup_error_unknown">unknown error</string>
+    <string name="storage_title">Storage</string>
+    <string name="storage_cache">Cache</string>
+    <string name="storage_cache_desc">Cover downloads, cached PDF text and temporary files; safe to clear</string>
+    <string name="storage_books">Books</string>
+    <string name="storage_books_desc">Book copies stored by the app. Only copies whose source is still accessible can be removed.</string>
+    <string name="storage_user_data">User data</string>
+    <string name="storage_user_data_desc">Notes, bookmarks, reading positions, history and settings. Manage them through backups; this section never clears them automatically.</string>
+    <string name="storage_clear_cache">Clear cache</string>
+    <string name="storage_clear_cache_confirm">Delete cached files and cached PDF text? They will be recreated when needed.</string>
+    <string name="storage_clear_books">Remove restorable copies</string>
+    <string name="storage_clear_books_confirm">Delete app-made book copies whose source is still accessible? They can be reopened from their source later.</string>
     <string name="reading_time_option">Remaining reading time</string>
     <string name="auto_reading_pace">Adjust speed automatically</string>
     <string name="auto_reading_pace_desc">Use the selected speed until enough reading data is available</string>

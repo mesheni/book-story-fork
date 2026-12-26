@@ -1,0 +1,57 @@
+/*
+ * Book's Story — free and open-source Material You eBook reader.
+ * Copyright (C) 2024-2026 Acclorite
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+package ua.acclorite.book_story.data.storage
+
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class StoragePolicyTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    @Test
+    fun directoryBytesSumsNestedFilesAndHandlesMissingDirectories() {
+        val directory = temp.newFolder("cache")
+        File(directory, "a.bin").writeBytes(ByteArray(10))
+        val nested = File(directory, "nested").apply { mkdirs() }
+        File(nested, "b.bin").writeBytes(ByteArray(25))
+        assertEquals(35L, directoryBytes(directory))
+        assertEquals(0L, directoryBytes(File(temp.root, "missing")))
+    }
+
+    @Test
+    fun onlyCopiesWithRestorableSourcesAreRemovable() {
+        val dir = temp.newFolder("external-pdfs")
+        val accessible = File(dir, "a.pdf").apply { writeBytes(ByteArray(100)) }
+        val inaccessible = File(dir, "b.pdf").apply { writeBytes(ByteArray(200)) }
+        val restored = File(temp.root, "restored.fb2").apply { writeBytes(ByteArray(300)) }
+
+        val entries = listOf(
+            BookCopyEntry(accessible, "content://provider/accessible"),
+            BookCopyEntry(inaccessible, "content://provider/gone"),
+            BookCopyEntry(restored, null)
+        )
+        val removable = removableBookCopyBytes(entries) { source -> source.endsWith("accessible") }
+        assertEquals(100L, removable)
+        assertEquals(0L, removableBookCopyBytes(entries) { false })
+        assertEquals(0L, removableBookCopyBytes(emptyList()) { true })
+    }
+
+    @Test
+    fun formatsSizesForDisplay() {
+        assertEquals("0 B", formatStorageSize(0))
+        assertEquals("512 B", formatStorageSize(512))
+        assertEquals("1.0 KB", formatStorageSize(1024))
+        assertEquals("1.5 KB", formatStorageSize(1536))
+        assertEquals("1.0 MB", formatStorageSize(1024L * 1024L))
+        assertEquals("2.5 GB", formatStorageSize(2_684_354_560L))
+        assertEquals("0 B", formatStorageSize(-5))
+    }
+}

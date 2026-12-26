@@ -20,6 +20,7 @@ import ua.acclorite.book_story.ui.settings.general.components.AutoBackupOption
 import ua.acclorite.book_story.ui.settings.general.components.DailyReadingGoalOption
 import ua.acclorite.book_story.ui.settings.general.components.DoublePressExitOption
 import ua.acclorite.book_story.ui.settings.general.components.ReadingStatisticsOption
+import ua.acclorite.book_story.ui.settings.general.components.StorageOption
 import ua.acclorite.book_story.ui.settings.general.components.BackupOption
 
 fun LazyListScope.GeneralSettingsCategory(
@@ -49,6 +50,8 @@ fun LazyListScope.GeneralSettingsCategory(
     item { BackupOption() }
 
     item { AutoBackupOption() }
+
+    item { StorageOption() }
 
     item {
         Spacer(modifier = Modifier.height(bottomPadding))

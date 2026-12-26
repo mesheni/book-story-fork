@@ -24,6 +24,9 @@ interface PdfPageTextDao {
     @Query("DELETE FROM PdfPageTextEntity WHERE bookId = :bookId")
     suspend fun deletePagesForBook(bookId: Int)
 
+    @Query("DELETE FROM PdfPageTextEntity")
+    suspend fun deleteAll()
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPages(pages: List<PdfPageTextEntity>)
 
