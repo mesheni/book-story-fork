@@ -6,6 +6,7 @@
 
 package ua.acclorite.book_story.data.parser.file
 
+import ua.acclorite.book_story.core.helpers.ContentHasher
 import ua.acclorite.book_story.core.log.logE
 import ua.acclorite.book_story.data.model.file.CachedFile
 import ua.acclorite.book_story.data.parser.archive.ZipFb2Reader
@@ -39,12 +40,14 @@ class Fb2ZipFileParser @Inject constructor(
         val entries = ZipFb2Reader.readFb2Entries(archive)
         return entries.map { entry ->
             val fallback = entry.name.substringAfterLast('/').substringBeforeLast('.')
-            metadataParser.parse(
+            val book = metadataParser.parse(
                 stream = ByteArrayInputStream(entry.bytes),
                 fallbackTitle = fallback,
                 filePath = filePath,
                 archiveEntry = entry.name
             ) ?: throw IllegalArgumentException("Invalid FB2 entry: ${entry.name}")
+            val contentHash = ByteArrayInputStream(entry.bytes).use(ContentHasher::sha256Hex)
+            book.copy(contentHash = contentHash)
         }
     }
 }

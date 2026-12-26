@@ -18,13 +18,33 @@ import javax.inject.Inject
 
 private const val TAG = "AddBook"
 
+sealed interface AddBookOutcome {
+    data object Added : AddBookOutcome
+    data class Duplicate(val existingBookId: Int) : AddBookOutcome
+    data class Failed(val reason: String?) : AddBookOutcome
+}
+
 class AddBookUseCase @Inject constructor(
     private val bookRepository: BookRepository,
     private val coverImageHandler: CoverImageHandler
 ) {
 
-    suspend operator fun invoke(book: Book, coverImage: CoverImage?) {
+    /**
+     * Inserts [book] unless a book with the same content fingerprint already
+     * exists. Exact duplicates keep the existing row (progress, notes and
+     * bookmarks untouched); another edition with the same title is inserted.
+     */
+    suspend operator fun invoke(book: Book, coverImage: CoverImage?): AddBookOutcome {
         logI(TAG, "Inserting [${book.title}].")
+
+        val contentHash = book.contentHash
+        if (contentHash != null) {
+            val existing = bookRepository.getBookByContentHash(contentHash).getOrNull()
+            if (existing != null) {
+                logI(TAG, "Skipped exact duplicate of [${existing.title}] (id=${existing.id}).")
+                return AddBookOutcome.Duplicate(existingBookId = existing.id)
+            }
+        }
 
         val coverImageUri = coverImage?.let { coverImage ->
             coverImageHandler.saveCover(coverImage).fold(
@@ -39,12 +59,14 @@ class AddBookUseCase @Inject constructor(
             )
         }
 
-        bookRepository.addBook(book = book.copy(coverImage = coverImageUri)).fold(
+        return bookRepository.addBook(book = book.copy(coverImage = coverImageUri)).fold(
             onSuccess = {
                 logI(TAG, "Successfully inserted [${book.title}].")
+                AddBookOutcome.Added
             },
             onFailure = {
                 logE(TAG, "Could not insert [${book.title}] with error: ${it.message}")
+                AddBookOutcome.Failed(it.message)
             }
         )
     }

@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ua.acclorite.book_story.core.CoverImage
 import ua.acclorite.book_story.core.data.ExtensionsData
+import ua.acclorite.book_story.core.helpers.ContentHasher
 import ua.acclorite.book_story.data.local.room.BookDatabase
 import ua.acclorite.book_story.data.mapper.file.FileMapper
 import ua.acclorite.book_story.data.model.file.CachedFile
@@ -85,9 +86,15 @@ class FileSystemRepositoryImpl @Inject constructor(
                 if (books.isEmpty()) throw Exception("Could not parse ${file.name}.")
                 val coverImage = coverParser.parse(cachedFile = cachedFile)
 
+                // Archive entries already carry a per-entry hash; plain files are hashed once.
+                val fileHash = if (books.all { it.contentHash == null }) {
+                    cachedFile.openInputStream()?.use(ContentHasher::sha256Hex)
+                } else null
+
                 return@withContext books.map { book ->
                     book.copy(
-                        sourceUri = cachedFile.uri.toString()
+                        sourceUri = cachedFile.uri.toString(),
+                        contentHash = book.contentHash ?: fileHash
                     ) to coverImage
                 }
             }

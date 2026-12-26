@@ -61,6 +61,15 @@ class BookRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun getBookByContentHash(contentHash: String): Result<Book> = runCatching {
+        withContext(Dispatchers.IO) {
+            database.bookDao.findBookByContentHash(contentHash).let {
+                if (it == null) throw NoSuchElementException("Couldn't get book by content hash.")
+                else bookMapper.toBook(it)
+            }
+        }
+    }
+
     override suspend fun getText(bookId: Int, onProgress: (Float) -> Unit): Result<List<ReaderText>> {
         return withContext(Dispatchers.IO) {
             getBook(bookId)

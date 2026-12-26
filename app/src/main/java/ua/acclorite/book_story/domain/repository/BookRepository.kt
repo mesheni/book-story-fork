@@ -24,6 +24,10 @@ interface BookRepository {
         sourceUri: String
     ): Result<Book>
 
+    suspend fun getBookByContentHash(
+        contentHash: String
+    ): Result<Book>
+
     suspend fun getText(
         bookId: Int,
         onProgress: (Float) -> Unit = {}

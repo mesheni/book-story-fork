@@ -29,6 +29,7 @@ import ua.acclorite.book_story.data.service.ExternalPdfSnapshotStore
 import ua.acclorite.book_story.domain.model.file.File
 import ua.acclorite.book_story.domain.model.library.Book
 import ua.acclorite.book_story.domain.repository.BookRepository
+import ua.acclorite.book_story.domain.use_case.book.AddBookOutcome
 import ua.acclorite.book_story.domain.use_case.book.AddBookUseCase
 import ua.acclorite.book_story.domain.use_case.book.GetBookBySourceUriUseCase
 import ua.acclorite.book_story.domain.use_case.file_system.GetBookFromFileUseCase
@@ -182,8 +183,8 @@ class ExternalPdfModel @Inject constructor(
 
             if (prepared.size == 1) {
                 val (book, coverImage) = prepared.single()
-                committed = null
                 addAndOpen(sourceUri, book, coverImage)
+                committed = null
             } else {
                 committed = null
                 _pendingSelection.value = PendingExternalBooks(
@@ -204,8 +205,15 @@ class ExternalPdfModel @Inject constructor(
     }
 
     private suspend fun addAndOpen(sourceUri: String, book: Book, coverImage: CoverImage?) {
-        addBookUseCase(book, coverImage)
-        val addedBook = getBookBySourceUriUseCase(sourceUri) ?: error("Unable to add book")
+        val addedBook = when (val outcome = addBookUseCase(book, coverImage)) {
+            AddBookOutcome.Added -> getBookBySourceUriUseCase(sourceUri) ?: error("Unable to add book")
+            is AddBookOutcome.Duplicate -> {
+                // Keep the existing book's progress and notes; drop the redundant copy.
+                snapshots.delete(sourceUri)
+                bookRepository.getBook(outcome.existingBookId).getOrThrow()
+            }
+            is AddBookOutcome.Failed -> error(outcome.reason ?: "Unable to add book")
+        }
         LibraryScreen.refreshListChannel.trySend(0)
         HistoryScreen.insertHistoryChannel.trySend(addedBook.id)
         _effects.send(ExternalPdfEffect.OpenBook(addedBook.id))
