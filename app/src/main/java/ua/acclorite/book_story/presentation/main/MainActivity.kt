@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -55,6 +56,7 @@ import ua.acclorite.book_story.ui.navigator.NavigatorTabs
 import ua.acclorite.book_story.ui.settings.SettingsEffects
 import ua.acclorite.book_story.ui.theme.BookStoryTheme
 import ua.acclorite.book_story.ui.theme.Transitions
+import ua.acclorite.book_story.widget.ContinueReadingWidgetProvider
 import java.lang.reflect.Field
 import javax.inject.Inject
 
@@ -77,7 +79,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) extractExternalUri(intent)?.let(externalPdfModel::openUri)
+        if (savedInstanceState == null) {
+            extractExternalUri(intent)?.let(externalPdfModel::openUri)
+            extractWidgetBookId(intent)?.let(AppNavigation::openBook)
+        }
         lifecycleScope.launch {
             settings.initialized.first { it }
             if (savedInstanceState != null) {
@@ -239,7 +244,30 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        extractWidgetBookId(intent)?.let(AppNavigation::openBook)
         extractExternalUri(intent)?.let(externalPdfModel::openUri)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateContinueReadingWidget()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        updateContinueReadingWidget()
+    }
+
+    private fun updateContinueReadingWidget() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { ContinueReadingWidgetProvider.updateAll(applicationContext) }
+        }
+    }
+
+    private fun extractWidgetBookId(intent: Intent?): Int? {
+        if (intent?.action != ContinueReadingWidgetProvider.ACTION_CONTINUE_READING) return null
+        return intent.getIntExtra(ContinueReadingWidgetProvider.EXTRA_BOOK_ID, -1)
+            .takeIf { it >= 0 }
     }
 
     private fun extractExternalUri(intent: Intent?): Uri? {

@@ -723,4 +723,8 @@
     <string name="tags_empty">No tags</string>
     <string name="series_changed">Series updated</string>
     <string name="tags_changed">Tags updated</string>
+    <string name="continue_reading_widget_title">Continue reading</string>
+    <string name="continue_reading_widget_no_book">Open a book to start reading</string>
+    <string name="continue_reading_widget_progress">%1$d%% read</string>
+    <string name="continue_reading_widget_description">Continue your latest book from the home screen</string>
 </resources>

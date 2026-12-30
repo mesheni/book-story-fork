@@ -730,6 +730,10 @@
     <string name="tags_empty">Нет тегов</string>
     <string name="series_changed">Серия обновлена</string>
     <string name="tags_changed">Теги обновлены</string>
+    <string name="continue_reading_widget_title">Продолжить чтение</string>
+    <string name="continue_reading_widget_no_book">Откройте книгу, чтобы начать читать</string>
+    <string name="continue_reading_widget_progress">Прочитано %1$d%%</string>
+    <string name="continue_reading_widget_description">Продолжайте последнюю книгу с главного экрана</string>
 </resources>
 
 

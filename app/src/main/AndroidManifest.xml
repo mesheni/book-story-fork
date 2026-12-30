@@ -59,6 +59,18 @@
             </intent-filter>
         </activity>
 
+        <!-- Continue-reading widget -->
+        <receiver
+            android:name=".widget.ContinueReadingWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/continue_reading_widget_info" />
+        </receiver>
+
         <!-- Crash activity -->
         <activity
             android:name=".presentation.crash.CrashActivity"
