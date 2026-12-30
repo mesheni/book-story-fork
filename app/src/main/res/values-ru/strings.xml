@@ -693,6 +693,19 @@
     <string name="reset_gestures_option">Сбросить жесты</string>
     <string name="reset_gestures_option_desc">Вернуть настройки горизонтального жеста и зон касания по умолчанию</string>
     <string name="reset_gestures_action">Сбросить</string>
+    <string name="home_screen">Главная</string>
+    <string name="home_content_desc">Главный экран</string>
+    <string name="home_continue_reading">Продолжить чтение</string>
+    <string name="home_nothing_to_continue">Пока нечего продолжить</string>
+    <string name="home_recent_books">Недавние книги</string>
+    <string name="home_no_recent_books">Нет недавно открытых книг</string>
+    <string name="home_daily_goal">Дневная цель</string>
+    <string name="home_goal_progress">%1$d / %2$d мин</string>
+    <string name="home_goal_disabled">Включите дневную цель в настройках</string>
+    <string name="home_quote_title">Цитата дня</string>
+    <string name="home_quote_empty">Добавьте выделения, чтобы увидеть здесь цитату</string>
+    <string name="home_quote_unknown_book">Неизвестная книга</string>
+    <string name="home_blocks_empty">Все блоки главной скрыты</string>
 </resources>
 
 

@@ -23,17 +23,25 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import ua.acclorite.book_story.R
 import ua.acclorite.book_story.data.settings.SettingsManager
+import ua.acclorite.book_story.domain.use_case.history.GetLastReadBookUseCase
 import ua.acclorite.book_story.presentation.browse.BrowseModel
 import ua.acclorite.book_story.presentation.browse.BrowseScreen
 import ua.acclorite.book_story.presentation.history.HistoryModel
 import ua.acclorite.book_story.presentation.history.HistoryScreen
+import ua.acclorite.book_story.presentation.home.HomeScreen
 import ua.acclorite.book_story.presentation.library.LibraryModel
 import ua.acclorite.book_story.presentation.library.LibraryScreen
+import ua.acclorite.book_story.presentation.navigator.AppNavigation
 import ua.acclorite.book_story.presentation.navigator.NavigatorItem
+import ua.acclorite.book_story.presentation.navigator.Screen
 import ua.acclorite.book_story.presentation.navigator.StackEvent
 import ua.acclorite.book_story.presentation.settings.SettingsModel
 import ua.acclorite.book_story.presentation.start.StartScreen
@@ -57,16 +65,44 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var settings: SettingsManager
+    @Inject
+    lateinit var getLastReadBookUseCase: GetLastReadBookUseCase
     private val settingsModel: SettingsModel by viewModels()
     private val externalPdfModel: ExternalPdfModel by viewModels()
+    private val resolvedStartScreen = MutableStateFlow<Screen?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setKeepOnScreenCondition {
-            !settings.initialized.value || !settingsModel.initialized.value
+            !settings.initialized.value || !settingsModel.initialized.value || resolvedStartScreen.value == null
         }
 
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) extractExternalUri(intent)?.let(externalPdfModel::openUri)
+        lifecycleScope.launch {
+            settings.initialized.first { it }
+            if (savedInstanceState != null) {
+                // Navigator state is restored by its ViewModel; only a non-null
+                // initial screen is needed to compose the restored stack.
+                resolvedStartScreen.value = LibraryScreen
+                return@launch
+            }
+            val showGuide = settings.showStartScreen.lastValue
+            val destination = settings.startDestination.lastValue
+            val lastBookId = if (!showGuide && destination == StartDestination.LAST_BOOK) {
+                getLastReadBookUseCase()?.id
+            } else null
+            resolvedStartScreen.value = when (
+                val target = resolveStartTarget(showGuide, destination, lastBookId)
+            ) {
+                StartTarget.Guide -> StartScreen
+                StartTarget.Home -> HomeScreen
+                is StartTarget.Book -> {
+                    AppNavigation.openBook(target.bookId)
+                    LibraryScreen
+                }
+                StartTarget.Library -> LibraryScreen
+            }
+        }
 
         // Bigger Cursor size for Room
         try {
@@ -94,6 +130,13 @@ class MainActivity : AppCompatActivity() {
             ProvideSettings(settings) {
                 val tabs = persistentListOf(
                     NavigatorItem(
+                        screen = HomeScreen,
+                        title = R.string.home_screen,
+                        tooltip = R.string.home_content_desc,
+                        selectedIcon = R.drawable.home_screen_filled,
+                        unselectedIcon = R.drawable.home_screen_outlined
+                    ),
+                    NavigatorItem(
                         screen = LibraryScreen,
                         title = R.string.library_screen,
                         tooltip = R.string.library_content_desc,
@@ -118,7 +161,8 @@ class MainActivity : AppCompatActivity() {
 
                 MainActivityKeyboardManager()
 
-                if (settings.initialized.collectAsStateWithLifecycle().value) {
+                val initialScreen = resolvedStartScreen.collectAsStateWithLifecycle().value
+                if (settings.initialized.collectAsStateWithLifecycle().value && initialScreen != null) {
                     BookStoryTheme(
                         theme = settings.theme.value,
                         isDark = settings.darkTheme.value.isDark(),
@@ -126,8 +170,7 @@ class MainActivity : AppCompatActivity() {
                         themeContrast = settings.themeContrast.value
                     ) {
                         Navigator(
-                            initialScreen = if (settings.showStartScreen.value) StartScreen
-                            else LibraryScreen,
+                            initialScreen = initialScreen,
                             transitionSpec = { lastEvent ->
                                 when (lastEvent) {
                                     StackEvent.DEFAULT -> {
@@ -143,7 +186,7 @@ class MainActivity : AppCompatActivity() {
                             },
                             contentKey = {
                                 when (it) {
-                                    LibraryScreen, HistoryScreen, BrowseScreen -> "tabs"
+                                    HomeScreen, LibraryScreen, HistoryScreen, BrowseScreen -> "tabs"
                                     else -> it
                                 }
                             },
@@ -158,7 +201,7 @@ class MainActivity : AppCompatActivity() {
                             )
 
                             when (screen) {
-                                LibraryScreen, HistoryScreen, BrowseScreen -> {
+                                HomeScreen, LibraryScreen, HistoryScreen, BrowseScreen -> {
                                     NavigatorTabs(
                                         currentTab = screen,
                                         transitionSpec = {

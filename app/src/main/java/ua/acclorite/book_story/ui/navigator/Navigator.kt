@@ -16,13 +16,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.lifecycle.withCreationCallback
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.receiveAsFlow
+import ua.acclorite.book_story.presentation.history.HistoryScreen
+import ua.acclorite.book_story.presentation.navigator.AppNavigation
 import ua.acclorite.book_story.presentation.navigator.Navigator
 import ua.acclorite.book_story.presentation.navigator.Screen
 import ua.acclorite.book_story.presentation.navigator.StackEvent
+import ua.acclorite.book_story.presentation.reader.ReaderScreen
 import ua.acclorite.book_story.ui.common.helpers.LocalActivity
 
 @Composable
@@ -56,6 +61,12 @@ fun Navigator(
     )
 
     CompositionLocalProvider(LocalNavigator provides navigator) {
+        LaunchedEffect(navigator) {
+            AppNavigation.openBookChannel.receiveAsFlow().collect { bookId ->
+                HistoryScreen.insertHistoryChannel.trySend(bookId)
+                navigator.push(ReaderScreen(bookId))
+            }
+        }
         AnimatedContent(
             modifier = modifier
                 .fillMaxSize()

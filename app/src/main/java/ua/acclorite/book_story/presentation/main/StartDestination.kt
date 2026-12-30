@@ -11,3 +11,21 @@ enum class StartDestination {
     LIBRARY,
     LAST_BOOK
 }
+
+sealed interface StartTarget {
+    data object Guide : StartTarget
+    data object Home : StartTarget
+    data object Library : StartTarget
+    data class Book(val bookId: Int) : StartTarget
+}
+
+fun resolveStartTarget(
+    showGuide: Boolean,
+    destination: StartDestination,
+    lastBookId: Int?
+): StartTarget = when {
+    showGuide -> StartTarget.Guide
+    destination == StartDestination.HOME -> StartTarget.Home
+    destination == StartDestination.LAST_BOOK && lastBookId != null -> StartTarget.Book(lastBookId)
+    else -> StartTarget.Library
+}

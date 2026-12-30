@@ -686,4 +686,17 @@
     <string name="reset_gestures_option">Reset gestures</string>
     <string name="reset_gestures_option_desc">Restore horizontal gesture and touch zone defaults</string>
     <string name="reset_gestures_action">Reset</string>
+    <string name="home_screen">Home</string>
+    <string name="home_content_desc">Home screen</string>
+    <string name="home_continue_reading">Continue reading</string>
+    <string name="home_nothing_to_continue">Nothing to continue yet</string>
+    <string name="home_recent_books">Recent books</string>
+    <string name="home_no_recent_books">No recently opened books</string>
+    <string name="home_daily_goal">Daily goal</string>
+    <string name="home_goal_progress">%1$d / %2$d min</string>
+    <string name="home_goal_disabled">Enable a daily reading goal in settings</string>
+    <string name="home_quote_title">Quote of the day</string>
+    <string name="home_quote_empty">Add highlights to see a quote here</string>
+    <string name="home_quote_unknown_book">Unknown book</string>
+    <string name="home_blocks_empty">All home blocks are hidden</string>
 </resources>
