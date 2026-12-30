@@ -60,6 +60,7 @@ fun LazyItemScope.ReaderLayoutTextParagraph(
     highlightedReadingThickness: FontWeight,
     noteHighlights: List<NoteHighlight>,
     toolbarHidden: Boolean,
+    touchZonesEnabled: Boolean,
     openTranslator: (ReaderEvent.OnOpenTranslator) -> Unit,
     menuVisibility: (ReaderEvent.OnMenuVisibility) -> Unit
 ) {
@@ -91,7 +92,7 @@ fun LazyItemScope.ReaderLayoutTextParagraph(
         StyledText(
             text = styledLine,
             modifier = Modifier.then(
-                if (doubleClickTranslation && toolbarHidden) {
+                if (doubleClickTranslation && toolbarHidden && !touchZonesEnabled) {
                     Modifier.noRippleClickable(
                         onDoubleClick = {
                             openTranslator(

@@ -21,6 +21,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +44,7 @@ import ua.acclorite.book_story.presentation.reader.ReaderEvent
 import ua.acclorite.book_story.presentation.reader.PdfReadingTimeData
 import ua.acclorite.book_story.presentation.reader.PdfReadingTimeModel
 import ua.acclorite.book_story.domain.use_case.book.estimatePdfReadingTime
+import ua.acclorite.book_story.domain.use_case.book.estimatePdfRemainingMinutes
 import ua.acclorite.book_story.domain.use_case.book.ReadingTimeEstimate
 import ua.acclorite.book_story.ui.common.helpers.LocalSettings
 import ua.acclorite.book_story.ui.common.components.common.AnimatedVisibility
@@ -81,7 +83,8 @@ fun PdfViewerScaffold(
     addPdfNote: (ReaderEvent.OnAddPdfNote) -> Unit,
     openTranslator: (ReaderEvent.OnOpenTranslator) -> Unit,
     openShareApp: (ReaderEvent.OnOpenShareApp) -> Unit,
-    touchZones: ReaderTouchZones
+    touchZones: ReaderTouchZones,
+    onEstimatedMinutesLeft: (ReaderEvent.OnEstimatedMinutesLeft) -> Unit
 ) {
     val settings = LocalSettings.current
     val showTime = settings.showReadingTime.value
@@ -97,6 +100,14 @@ fun PdfViewerScaffold(
         value = withContext(Dispatchers.Default) {
             timeData?.let { estimatePdfReadingTime(it.pages, it.chapterPages, initialPage, speed) }
         }
+    }
+    val remainingMinutes by produceState<Int?>(null, timeData, initialPage, speed) {
+        value = withContext(Dispatchers.Default) {
+            timeData?.let { estimatePdfRemainingMinutes(it.pages, initialPage, speed) }
+        }
+    }
+    LaunchedEffect(remainingMinutes) {
+        onEstimatedMinutesLeft(ReaderEvent.OnEstimatedMinutesLeft(remainingMinutes))
     }
     var showPageDialog by remember { mutableStateOf(false) }
     var showThumbnails by remember { mutableStateOf(false) }

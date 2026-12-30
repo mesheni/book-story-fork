@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
-import ua.acclorite.book_story.presentation.library.model.SelectableBook
 import ua.acclorite.book_story.presentation.navigator.Screen
 import ua.acclorite.book_story.presentation.settings.SettingsModel
 import ua.acclorite.book_story.ui.common.helpers.LocalActivity
@@ -43,6 +42,7 @@ import ua.acclorite.book_story.ui.common.helpers.LocalSettings
 import ua.acclorite.book_story.ui.library.LibraryContent
 import ua.acclorite.book_story.ui.library.LibraryDetailPane
 import ua.acclorite.book_story.ui.library.LibraryEffects
+import ua.acclorite.book_story.ui.library.buildCategorizedBooks
 
 @Parcelize
 object LibraryScreen : Screen, Parcelable {
@@ -123,14 +123,44 @@ object LibraryScreen : Screen, Parcelable {
         val windowClass = calculateWindowSizeClass(activity = LocalActivity.current)
         val twoPane = windowClass.widthSizeClass == WindowWidthSizeClass.Expanded
         var selectedBookId by rememberSaveable { mutableStateOf<Int?>(null) }
-        LaunchedEffect(twoPane, state.value.books) {
-            if (twoPane && selectedBookId == null) {
-                selectedBookId = state.value.books.firstOrNull()?.data?.id
+        val categoriesState = settingsState.value.categories
+        val showDefaultValue = showDefaultCategory.value
+        val perCategorySortValue = settings.libraryPerCategorySort.value
+        val sortOrderValue = settings.librarySortOrder.value
+        val sortOrderDescendingValue = settings.librarySortOrderDescending.value
+        val currentPage = pagerState.currentPage
+        val pageBooks = remember(
+            twoPane,
+            state.value.books,
+            categoriesState,
+            showDefaultValue,
+            perCategorySortValue,
+            sortOrderValue,
+            sortOrderDescendingValue,
+            currentPage
+        ) {
+            if (!twoPane) emptyList() else {
+                buildCategorizedBooks(
+                    books = state.value.books,
+                    categories = categoriesState,
+                    showDefaultCategory = showDefaultValue,
+                    perCategorySort = perCategorySortValue,
+                    sortOrder = sortOrderValue,
+                    sortOrderDescending = sortOrderDescendingValue
+                ).getOrNull(currentPage).orEmpty()
             }
         }
-        val detailBook = state.value.books
+        LaunchedEffect(twoPane, pageBooks) {
+            if (twoPane) {
+                val visibleIds = pageBooks.map { it.data.id }.toSet()
+                if (selectedBookId == null || selectedBookId !in visibleIds) {
+                    selectedBookId = pageBooks.firstOrNull()?.data?.id
+                }
+            }
+        }
+        val detailBook = pageBooks
             .firstOrNull { it.data.id == selectedBookId }?.data
-            ?: state.value.books.firstOrNull()?.data
+            ?: pageBooks.firstOrNull()?.data
 
         Row(Modifier.fillMaxSize()) {
             Box(
@@ -206,7 +236,7 @@ object LibraryScreen : Screen, Parcelable {
                 ) {
                     LibraryDetailPane(
                         book = detailBook,
-                        allBooks = state.value.books.map(SelectableBook::data),
+                        allBooks = state.value.allBooks,
                         navigateToReader = { id ->
                             screenModel.onEvent(LibraryEvent.OnNavigateToReader(id))
                         },

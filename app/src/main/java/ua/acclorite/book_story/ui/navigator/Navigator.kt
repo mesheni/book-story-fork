@@ -64,7 +64,12 @@ fun Navigator(
         LaunchedEffect(navigator) {
             AppNavigation.openBookChannel.receiveAsFlow().collect { bookId ->
                 HistoryScreen.insertHistoryChannel.trySend(bookId)
-                navigator.push(ReaderScreen(bookId))
+                val target = ReaderScreen(bookId)
+                if (navigator.lastItem.value is ReaderScreen) {
+                    navigator.replace(target)
+                } else {
+                    navigator.push(target)
+                }
             }
         }
         AnimatedContent(

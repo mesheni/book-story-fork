@@ -41,7 +41,7 @@ fun LibraryGridLayout(
             val header = headers[index]
             if (header != null) {
                 item(
-                    key = "header-${section.title ?: "unknown"}",
+                    key = librarySectionHeaderKey(section, grouping),
                     span = { GridItemSpan(maxLineSpan) }
                 ) {
                     Box(Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp)) {

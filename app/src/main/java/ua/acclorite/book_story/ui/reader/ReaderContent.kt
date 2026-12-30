@@ -93,6 +93,7 @@ fun ReaderContent(
     showPdfModeDialogAction: (ReaderEvent.OnShowPdfModeDialog) -> Unit,
     pdfPageChanged: (ReaderEvent.OnPdfPageChanged) -> Unit,
     pdfViewerInitialized: (ReaderEvent.OnPdfViewerInitialized) -> Unit,
+    estimatedMinutesLeftChanged: (ReaderEvent.OnEstimatedMinutesLeft) -> Unit,
     showPdfSearchAction: (ReaderEvent.OnShowPdfSearch) -> Unit,
     pdfMenuVisibility: (ReaderEvent.OnMenuVisibility) -> Unit,
     dismissPdfSearch: (ReaderEvent.OnDismissPdfSearch) -> Unit,
@@ -255,7 +256,8 @@ fun ReaderContent(
             addPdfNote = addPdfNote,
             openTranslator = openTranslator,
             openShareApp = openShareApp,
-            touchZones = touchZones
+            touchZones = touchZones,
+            onEstimatedMinutesLeft = estimatedMinutesLeftChanged
         )
     } else if (isLoading || errorMessage == null) {
         ReaderScaffold(

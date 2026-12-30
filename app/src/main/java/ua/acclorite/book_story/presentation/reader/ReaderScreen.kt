@@ -519,6 +519,7 @@ data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parc
             showPdfModeDialogAction = screenModel::onEvent,
             pdfPageChanged = screenModel::onEvent,
             pdfViewerInitialized = screenModel::onEvent,
+            estimatedMinutesLeftChanged = screenModel::onEvent,
             showPdfSearchAction = screenModel::onEvent,
             pdfMenuVisibility = screenModel::onEvent,
             dismissPdfSearch = screenModel::onEvent,

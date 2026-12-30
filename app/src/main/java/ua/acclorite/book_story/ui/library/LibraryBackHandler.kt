@@ -17,6 +17,7 @@ import ua.acclorite.book_story.R
 import ua.acclorite.book_story.presentation.library.LibraryEvent
 import ua.acclorite.book_story.ui.common.helpers.LocalActivity
 import ua.acclorite.book_story.ui.common.helpers.showToast
+import ua.acclorite.book_story.ui.navigator.LocalNavigator
 
 @Composable
 fun LibraryBackHandler(
@@ -28,6 +29,7 @@ fun LibraryBackHandler(
     searchVisibility: (LibraryEvent.OnSearchVisibility) -> Unit
 ) {
     val activity = LocalActivity.current
+    val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
     var shouldExit = rememberSaveable { false }
 
@@ -46,6 +48,11 @@ fun LibraryBackHandler(
             scope.launch {
                 pagerState.animateScrollToPage(0)
             }
+            return@BackHandler
+        }
+
+        if (navigator.canPop()) {
+            navigator.pop()
             return@BackHandler
         }
 

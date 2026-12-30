@@ -34,7 +34,7 @@ fun LibraryListLayout(
         sections.forEachIndexed { index, section ->
             val header = headers[index]
             if (header != null) {
-                item(key = "header-${section.title ?: "unknown"}") {
+                item(key = librarySectionHeaderKey(section, grouping)) {
                     Box(Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp)) {
                         LibrarySectionHeader(header)
                     }

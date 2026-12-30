@@ -13,3 +13,17 @@ fun estimatePdfReadingTime(pages: List<PdfPageText>, chapters: List<Int>, page: 
     if (count == 0) return null
     return ReadingTimeEstimate(ceil(count.toDouble() / speed).toInt(), chapter)
 }
+
+/** Estimated minutes to read from [page] to the end of the whole PDF. */
+fun estimatePdfRemainingMinutes(
+    pages: List<PdfPageText>,
+    page: Int,
+    speed: Int
+): Int? {
+    if (speed <= 0 || pages.isEmpty()) return null
+    val count = pages.asSequence()
+        .filter { it.pageIndex >= page }
+        .sumOf { words.findAll(it.text).count() }
+    if (count == 0) return null
+    return ceil(count.toDouble() / speed).toInt()
+}

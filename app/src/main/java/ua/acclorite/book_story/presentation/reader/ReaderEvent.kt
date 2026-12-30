@@ -36,6 +36,8 @@ sealed class ReaderEvent {
 
     data class OnPdfViewerInitialized(val pageCount: Int, val error: String? = null) : ReaderEvent()
 
+    data class OnEstimatedMinutesLeft(val minutes: Int?) : ReaderEvent()
+
     data object OnShowPdfSearch : ReaderEvent()
 
     data object OnDismissPdfSearch : ReaderEvent()

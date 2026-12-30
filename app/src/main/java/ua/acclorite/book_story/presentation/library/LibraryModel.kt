@@ -25,6 +25,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import ua.acclorite.book_story.domain.model.library.LibrarySmartCollection
 import ua.acclorite.book_story.domain.model.library.filterBySmartCollection
+import ua.acclorite.book_story.domain.model.search.matchesBookSearch
 import ua.acclorite.book_story.domain.repository.NoteRepository
 import ua.acclorite.book_story.domain.use_case.book.DeleteBookUseCase
 import ua.acclorite.book_story.domain.use_case.book.SearchBooksUseCase
@@ -92,39 +93,46 @@ class LibraryModel @Inject constructor(
                         }
 
                         ensureActive()
-                        val allBooks = searchBooksUseCase(
-                            if (_state.value.showSearch) _state.value.searchQuery
-                            else ""
-                        )
-                        val availableTags = allBooks
+                        val libraryBooks = searchBooksUseCase("")
+                        val query = if (_state.value.showSearch) _state.value.searchQuery else ""
+                        val queryBooks = if (query.isBlank()) {
+                            libraryBooks
+                        } else {
+                            libraryBooks.filter { book ->
+                                matchesBookSearch(query, book.title, book.author.getAsString())
+                            }
+                        }
+                        val availableTags = libraryBooks
                             .flatMap { it.tags }
                             .map { it.trim() }
                             .filter { it.isNotEmpty() }
                             .distinct()
                             .sorted()
-                        val hasReadingEstimates = allBooks.any { it.estimatedMinutesLeft != null }
+                        val hasReadingEstimates = libraryBooks.any { it.estimatedMinutesLeft != null }
                         val smartCollection = _state.value.activeSmartCollection
-                        val selectedTag = _state.value.selectedTag
+                        val activeTag = _state.value.selectedTag?.takeIf { it in availableTags }
                         val smartFiltered = if (smartCollection != null) {
                             val noteBookIds = if (smartCollection == LibrarySmartCollection.WITH_NOTES) {
                                 runCatching { noteRepository.getBookIdsWithNotes() }.getOrDefault(emptySet())
                             } else emptySet()
                             filterBySmartCollection(
-                                books = allBooks,
+                                books = queryBooks,
                                 collection = smartCollection,
                                 nowMillis = System.currentTimeMillis(),
                                 bookIdsWithNotes = noteBookIds
                             )
-                        } else allBooks
-                        val filtered = if (selectedTag != null) {
-                            smartFiltered.filter { selectedTag in it.tags }
+                        } else queryBooks
+                        val filtered = if (activeTag != null) {
+                            smartFiltered.filter { activeTag in it.tags }
                         } else smartFiltered
                         val books = filtered.map { book -> SelectableBook(book, false) }
                         _state.update {
                             it.copy(
                                 books = books,
+                                allBooks = libraryBooks,
                                 availableTags = availableTags,
                                 hasReadingEstimates = hasReadingEstimates,
+                                selectedTag = activeTag,
                                 hasSelectedItems = false,
                                 isLoading = false
                             )
@@ -306,6 +314,7 @@ class LibraryModel @Inject constructor(
                         HistoryScreen.refreshListChannel.trySend(0)
                         BrowseScreen.refreshListChannel.trySend(Unit)
                         _effects.emit(LibraryEffect.OnBooksDeleted)
+                        onEvent(LibraryEvent.OnRefreshList(loading = false, hideSearch = false))
                     }
                 }
 

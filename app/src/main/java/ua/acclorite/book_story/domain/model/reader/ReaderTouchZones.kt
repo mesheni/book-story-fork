@@ -28,8 +28,8 @@ val DEFAULT_TOUCH_ZONES = ReaderTouchZones(
 )
 
 /**
- * Resolves a tap [x] coordinate to its configured action.
- * Returns null when touch zones are disabled or unavailable.
+ * Resolves a tap [x] coordinate to its configured action (including [TouchZoneAction.NONE]).
+ * Returns null only when touch zones are disabled or the width is invalid.
  */
 fun resolveTouchZone(
     x: Float,
@@ -38,10 +38,9 @@ fun resolveTouchZone(
 ): TouchZoneAction? {
     if (!zones.enabled || width <= 0f || !width.isFinite() || !x.isFinite()) return null
     val fraction = (x / width).coerceIn(0f, 1f)
-    val action = when {
+    return when {
         fraction < 1f / 3f -> zones.left
         fraction < 2f / 3f -> zones.center
         else -> zones.right
     }
-    return action.takeUnless { it == TouchZoneAction.NONE }
 }

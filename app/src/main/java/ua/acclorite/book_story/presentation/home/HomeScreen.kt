@@ -19,6 +19,7 @@ import ua.acclorite.book_story.presentation.history.HistoryScreen
 import ua.acclorite.book_story.presentation.navigator.Screen
 import ua.acclorite.book_story.presentation.reader.ReaderScreen
 import ua.acclorite.book_story.ui.common.helpers.LocalSettings
+import ua.acclorite.book_story.ui.home.HomeBackHandler
 import ua.acclorite.book_story.ui.home.HomeContent
 import ua.acclorite.book_story.ui.navigator.LocalNavigator
 
@@ -54,5 +55,6 @@ object HomeScreen : Screen, Parcelable {
                 navigator.push(ReaderScreen(note.bookId, note.id))
             }
         )
+        HomeBackHandler(doublePressExit = settings.doublePressExit.value)
     }
 }

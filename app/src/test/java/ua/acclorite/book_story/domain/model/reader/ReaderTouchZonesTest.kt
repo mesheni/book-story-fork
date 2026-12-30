@@ -38,8 +38,8 @@ class ReaderTouchZonesTest {
     @Test
     fun noneActionAndClampedPositionsAreHandled() {
         val withNone = zones.copy(left = TouchZoneAction.NONE, right = TouchZoneAction.NONE)
-        assertNull(resolveTouchZone(-50f, 300f, withNone))
-        assertNull(resolveTouchZone(1000f, 300f, withNone))
+        assertEquals(TouchZoneAction.NONE, resolveTouchZone(-50f, 300f, withNone))
+        assertEquals(TouchZoneAction.NONE, resolveTouchZone(1000f, 300f, withNone))
         assertEquals(TouchZoneAction.PREVIOUS, resolveTouchZone(-50f, 300f, zones))
         assertEquals(TouchZoneAction.NEXT, resolveTouchZone(1000f, 300f, zones))
     }

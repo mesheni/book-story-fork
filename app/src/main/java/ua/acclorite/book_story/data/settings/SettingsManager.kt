@@ -506,6 +506,8 @@ class SettingsManager @Inject constructor(
         horizontalGestureAlphaAnim.update(true)
         horizontalGesturePullAnim.update(true)
         horizontalGestureDisableScrolling.update(false)
+        doubleClickTranslation.update(false)
+        fastColorPresetChange.update(true)
         readerTouchZonesEnabled.update(false)
         touchZoneLeft.update(TouchZoneAction.PREVIOUS)
         touchZoneCenter.update(TouchZoneAction.MENU)

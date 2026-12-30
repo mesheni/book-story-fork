@@ -25,6 +25,59 @@ import ua.acclorite.book_story.presentation.library.model.LibraryTitlePosition
 import ua.acclorite.book_story.presentation.library.model.SelectableBook
 import ua.acclorite.book_story.ui.theme.DefaultTransition
 
+internal fun buildCategorizedBooks(
+    books: List<SelectableBook>,
+    categories: List<Category>,
+    showDefaultCategory: Boolean,
+    perCategorySort: Boolean,
+    sortOrder: LibrarySortOrder,
+    sortOrderDescending: Boolean
+): List<List<SelectableBook>> {
+    fun List<SelectableBook>.sortBooks(
+        librarySortOrder: LibrarySortOrder,
+        librarySortOrderDescending: Boolean
+    ): List<SelectableBook> = sortedWith(
+        compareByWithOrder(librarySortOrderDescending) { book ->
+            when (librarySortOrder) {
+                LibrarySortOrder.NAME -> book.data.title.trim()
+                LibrarySortOrder.LAST_READ -> book.data.lastOpened
+                LibrarySortOrder.PROGRESS -> book.data.progress
+                LibrarySortOrder.AUTHOR -> book.data.author.getAsString()
+            }
+        }
+    )
+
+    val categoryIds = categories.map { it.id }.toSet()
+    val categorizedBooks = categories
+        .filterNot { if (!showDefaultCategory) it.id == -1 else false }
+        .sortedBy { it.order }
+        .map { category ->
+            books.filter { book ->
+                if (category.id == -1) {
+                    book.data.categories.none { it in categoryIds }
+                } else {
+                    book.data.categories.any { it == category.id }
+                }
+            }.let { categoryBooks ->
+                if (perCategorySort) {
+                    categoryBooks.sortBooks(
+                        category.sortOrder,
+                        category.sortOrderDescending
+                    )
+                } else {
+                    categoryBooks
+                }
+            }
+        }
+    return if (perCategorySort) {
+        categorizedBooks
+    } else {
+        categorizedBooks.map { categoryBooks ->
+            categoryBooks.sortBooks(sortOrder, sortOrderDescending)
+        }
+    }
+}
+
 @Composable
 fun LibraryPager(
     books: List<SelectableBook>,
@@ -59,62 +112,15 @@ fun LibraryPager(
         sortOrderDescending,
         showDefaultCategory
     ) {
-        fun List<SelectableBook>.sortBooks(
-            librarySortOrder: LibrarySortOrder,
-            librarySortOrderDescending: Boolean
-        ): List<SelectableBook> {
-            return sortedWith(
-                compareByWithOrder(librarySortOrderDescending) { book ->
-                    when (librarySortOrder) {
-                        LibrarySortOrder.NAME -> book.data.title.trim()
-                        LibrarySortOrder.LAST_READ -> book.data.lastOpened
-                        LibrarySortOrder.PROGRESS -> book.data.progress
-                        LibrarySortOrder.AUTHOR -> book.data.author.getAsString()
-                    }
-                }
-            )
-        }
-
         derivedStateOf {
-            val categorizedBooks = mutableListOf<List<SelectableBook>>()
-
-            val categoryIds = categories.map { it.id }.toSet()
-            categories
-                .filterNot { if (!showDefaultCategory) it.id == -1 else false }
-                .sortedBy { it.order }
-                .forEach { category ->
-                    categorizedBooks.add(
-                        books.filter { book ->
-                            if (category.id == -1) {
-                                book.data.categories.none { it in categoryIds }
-                            } else {
-                                book.data.categories.any { it == category.id }
-                            }
-                        }.let { books ->
-                            if (perCategorySort) {
-                                return@let books.sortBooks(
-                                    category.sortOrder,
-                                    category.sortOrderDescending
-                                )
-                            }
-
-                            return@let books
-                        }
-                    )
-                }
-
-            return@derivedStateOf categorizedBooks.let {
-                if (!perCategorySort) {
-                    return@let it.map { books ->
-                        books.sortBooks(
-                            sortOrder,
-                            sortOrderDescending
-                        )
-                    }
-                }
-
-                return@let it
-            }
+            buildCategorizedBooks(
+                books = books,
+                categories = categories,
+                showDefaultCategory = showDefaultCategory,
+                perCategorySort = perCategorySort,
+                sortOrder = sortOrder,
+                sortOrderDescending = sortOrderDescending
+            )
         }
     }
 

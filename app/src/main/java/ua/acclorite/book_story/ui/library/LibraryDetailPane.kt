@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import ua.acclorite.book_story.R
 import ua.acclorite.book_story.core.helpers.calculateProgress
 import ua.acclorite.book_story.domain.model.library.Book
+import ua.acclorite.book_story.domain.model.library.displayProgress
 import ua.acclorite.book_story.domain.model.library.effectiveSeriesOrder
 import ua.acclorite.book_story.domain.model.library.nextSeriesVolume
 import ua.acclorite.book_story.domain.model.library.normalizedSeries
@@ -48,7 +50,9 @@ fun LibraryDetailPane(
     navigateToBookInfo: (Int) -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
         color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         if (book == null) {
@@ -92,7 +96,7 @@ fun LibraryDetailPane(
             )
             Spacer(Modifier.height(4.dp))
             StyledText(
-                text = book.author.getAsString().orEmpty(),
+                text = book.author.asString(),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -140,8 +144,9 @@ fun LibraryDetailPane(
             }
 
             Spacer(Modifier.height(16.dp))
+            val progress = book.displayProgress()
             StyledText(
-                text = "${book.progress.calculateProgress(1)}%",
+                text = "${progress.calculateProgress(1)}%",
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(Modifier.height(16.dp))
@@ -151,10 +156,10 @@ fun LibraryDetailPane(
                 onClick = { navigateToReader(book.id) }
             ) {
                 StyledText(
-                    text = if (book.progress == 0f) stringResource(id = R.string.start_reading)
+                    text = if (progress == 0f) stringResource(id = R.string.start_reading)
                     else stringResource(
                         id = R.string.continue_reading_query,
-                        "${book.progress.calculateProgress(1)}%"
+                        "${progress.calculateProgress(1)}%"
                     )
                 )
             }

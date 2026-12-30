@@ -18,8 +18,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import ua.acclorite.book_story.R
-import ua.acclorite.book_story.core.helpers.calculateProgress
 import ua.acclorite.book_story.domain.model.library.Book
+import ua.acclorite.book_story.domain.model.library.displayProgressPercent
 import ua.acclorite.book_story.presentation.main.MainActivity
 
 class ContinueReadingWidgetProvider : AppWidgetProvider() {
@@ -33,7 +33,7 @@ class ContinueReadingWidgetProvider : AppWidgetProvider() {
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                updateWidgets(appContext, appWidgetManager, appWidgetIds)
+                runCatching { updateWidgets(appContext, appWidgetManager, appWidgetIds) }
             } finally {
                 pendingResult.finish()
             }
@@ -102,16 +102,11 @@ class ContinueReadingWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_progress, "")
             } else {
                 views.setTextViewText(R.id.widget_book_title, book.title)
-                val progress = if (book.pdfOpenMode?.name == "NATIVE_PDF") {
-                    book.pdfProgress
-                } else {
-                    book.progress
-                }.coerceIn(0f, 1f)
                 views.setTextViewText(
                     R.id.widget_progress,
                     context.getString(
                         R.string.continue_reading_widget_progress,
-                        progress.calculateProgress(1)
+                        book.displayProgressPercent()
                     )
                 )
             }

@@ -14,11 +14,21 @@ import ua.acclorite.book_story.domain.model.library.LibraryGrouping
 import ua.acclorite.book_story.presentation.library.model.LibraryLayout
 import ua.acclorite.book_story.presentation.library.model.SelectableBook
 import ua.acclorite.book_story.ui.common.components.common.StyledText
+import java.util.Locale
 
 data class LibraryBookSection(
     val title: String?,
     val books: List<SelectableBook>
 )
+
+internal fun librarySectionHeaderKey(
+    section: LibraryBookSection,
+    grouping: LibraryGrouping
+): String = if (section.title == null) {
+    "header:fallback:${grouping.name}"
+} else {
+    "header:named:${section.title.lowercase(Locale.ROOT)}"
+}
 
 @Composable
 internal fun sectionHeaderTitle(

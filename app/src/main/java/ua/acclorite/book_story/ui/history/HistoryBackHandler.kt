@@ -9,6 +9,7 @@ package ua.acclorite.book_story.ui.history
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import ua.acclorite.book_story.presentation.history.HistoryEvent
+import ua.acclorite.book_story.ui.navigator.LocalNavigator
 
 @Composable
 fun HistoryBackHandler(
@@ -16,12 +17,17 @@ fun HistoryBackHandler(
     searchVisibility: (HistoryEvent.OnSearchVisibility) -> Unit,
     navigateToLibrary: (HistoryEvent.OnNavigateToLibrary) -> Unit
 ) {
+    val navigator = LocalNavigator.current
     BackHandler {
         if (showSearch) {
             searchVisibility(HistoryEvent.OnSearchVisibility(false))
             return@BackHandler
         }
 
-        navigateToLibrary(HistoryEvent.OnNavigateToLibrary)
+        if (navigator.canPop()) {
+            navigator.pop()
+        } else {
+            navigateToLibrary(HistoryEvent.OnNavigateToLibrary)
+        }
     }
 }

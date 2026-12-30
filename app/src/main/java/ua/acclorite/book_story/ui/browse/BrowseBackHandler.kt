@@ -9,6 +9,7 @@ package ua.acclorite.book_story.ui.browse
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import ua.acclorite.book_story.presentation.browse.BrowseEvent
+import ua.acclorite.book_story.ui.navigator.LocalNavigator
 
 @Composable
 fun BrowseBackHandler(
@@ -18,6 +19,7 @@ fun BrowseBackHandler(
     clearSelectedFiles: (BrowseEvent.OnClearSelectedFiles) -> Unit,
     navigateToLibrary: (BrowseEvent.OnNavigateToLibrary) -> Unit
 ) {
+    val navigator = LocalNavigator.current
     BackHandler {
         if (hasSelectedItems) {
             clearSelectedFiles(BrowseEvent.OnClearSelectedFiles)
@@ -29,6 +31,10 @@ fun BrowseBackHandler(
             return@BackHandler
         }
 
-        navigateToLibrary(BrowseEvent.OnNavigateToLibrary)
+        if (navigator.canPop()) {
+            navigator.pop()
+        } else {
+            navigateToLibrary(BrowseEvent.OnNavigateToLibrary)
+        }
     }
 }

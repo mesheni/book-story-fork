@@ -64,6 +64,8 @@ class Navigator @AssistedInject constructor(
         items.add(targetScreen)
     }
 
+    fun canPop(): Boolean = items.value.count() > 1
+
     fun pop(popping: Boolean = true) {
         if (items.value.count() > 1) {
             changeStackEvent(
@@ -71,6 +73,17 @@ class Navigator @AssistedInject constructor(
                 else StackEvent.DEFAULT
             )
             items.removeLast()
+        }
+    }
+
+    /** Replaces the current screen even when it is the same class (e.g. another book in Reader). */
+    fun replace(targetScreen: Screen) {
+        changeStackEvent(StackEvent.DEFAULT)
+        val current = items.value
+        savedStateHandle["items"] = if (current.isEmpty()) {
+            mutableListOf(targetScreen)
+        } else {
+            (current.dropLast(1) + targetScreen).toMutableList()
         }
     }
 

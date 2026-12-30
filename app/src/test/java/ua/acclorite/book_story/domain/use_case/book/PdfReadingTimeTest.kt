@@ -22,4 +22,13 @@ class PdfReadingTimeTest {
         assertNull(estimatePdfReadingTime(emptyList(), emptyList(), 0, 200))
         assertNull(estimatePdfReadingTime(listOf(PdfPageText(0, ""), PdfPageText(1, "Extractable text")), emptyList(), 0, 200))
     }
+
+    @Test fun remainingMinutesCountsFromPageToEndOfWholePdf() {
+        val pages = listOf(PdfPageText(0, "one two"), PdfPageText(1, "three four"), PdfPageText(2, "five six"))
+        assertEquals(3, estimatePdfRemainingMinutes(pages, 0, 2))
+        assertEquals(2, estimatePdfRemainingMinutes(pages, 1, 2))
+        assertEquals(1, estimatePdfRemainingMinutes(pages, 2, 2))
+        assertNull(estimatePdfRemainingMinutes(pages, 0, 0))
+        assertNull(estimatePdfRemainingMinutes(emptyList(), 0, 200))
+    }
 }

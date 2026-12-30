@@ -328,6 +328,16 @@ class ReaderModel @Inject constructor(
                     }
                 }
 
+                is ReaderEvent.OnEstimatedMinutesLeft -> {
+                    if (_state.value.book.estimatedMinutesLeft == event.minutes) return@launch
+                    _state.update {
+                        it.copy(
+                            book = it.book.copy(estimatedMinutesLeft = event.minutes)
+                        )
+                    }
+                    saveCurrentBook()
+                }
+
                 is ReaderEvent.OnShowPdfSearch -> {
                     _state.update {
                         it.copy(
@@ -1270,7 +1280,16 @@ class ReaderModel @Inject constructor(
         val saved = savedPdfOpenModeOverride?.let {
             bookWithEstimate.copy(pdfOpenMode = it.value)
         } ?: bookWithEstimate
-        if (book.id >= 0) updateBookUseCase(saved)
+        if (book.id >= 0) {
+            updateBookUseCase(saved)
+            if (book.estimatedMinutesLeft != saved.estimatedMinutesLeft) {
+                _state.update {
+                    if (it.book.id == saved.id) {
+                        it.copy(book = it.book.copy(estimatedMinutesLeft = saved.estimatedMinutesLeft))
+                    } else it
+                }
+            }
+        }
     }
 
     /** Wrapper so a saved `null` mode (never chosen) differs from "no override". */

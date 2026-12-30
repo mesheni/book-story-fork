@@ -43,6 +43,7 @@ import ua.acclorite.book_story.domain.model.home.HomeBlock
 import ua.acclorite.book_story.domain.model.home.continueReadingBook
 import ua.acclorite.book_story.domain.model.home.pickDailyQuote
 import ua.acclorite.book_story.domain.model.library.Book
+import ua.acclorite.book_story.domain.model.library.displayProgress
 import ua.acclorite.book_story.domain.model.note.Note
 import ua.acclorite.book_story.domain.model.statistics.calculateDailyGoalProgress
 import ua.acclorite.book_story.presentation.home.HomeState
@@ -185,20 +186,21 @@ private fun ContinueReadingBlock(book: Book?, openBook: (Book) -> Unit) {
                     )
                     Spacer(Modifier.height(2.dp))
                     StyledText(
-                        text = book.author.getAsString().orEmpty(),
+                        text = book.author.asString(),
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         ),
                         maxLines = 1
                     )
                     Spacer(Modifier.height(8.dp))
+                    val progress = book.displayProgress()
                     LinearProgressIndicator(
-                        progress = { book.progress.coerceIn(0f, 1f) },
+                        progress = { progress },
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(4.dp))
                     StyledText(
-                        text = "${book.progress.calculateProgress(1)}%",
+                        text = "${progress.calculateProgress(1)}%",
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -120,11 +121,12 @@ fun ReaderLayout(
 ) {
     val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
+    val showMenuState = rememberUpdatedState(showMenu)
 
     fun toggleMenu() {
         menuVisibility(
             ReaderEvent.OnMenuVisibility(
-                show = !showMenu,
+                show = !showMenuState.value,
                 saveCheckpoint = true
             )
         )
@@ -292,6 +294,7 @@ fun ReaderLayout(
                                     highlightedReadingThickness = highlightedReadingThickness,
                                     noteHighlights = noteHighlights[index].orEmpty(),
                                     toolbarHidden = toolbarHidden,
+                                    touchZonesEnabled = touchZones.enabled,
                                     openTranslator = openTranslator,
                                     menuVisibility = menuVisibility
                                 )
