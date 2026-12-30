@@ -21,6 +21,8 @@ fun BookInfoBottomSheet(
     loadingFile: Boolean,
     canResetCover: Boolean,
     showPathDialog: (BookInfoEvent.OnShowPathDialog) -> Unit,
+    showSeriesDialog: (BookInfoEvent.OnShowSeriesDialog) -> Unit,
+    showTagsDialog: (BookInfoEvent.OnShowTagsDialog) -> Unit,
     changeCover: (BookInfoEvent.OnChangeCover) -> Unit,
     resetCover: (BookInfoEvent.OnResetCover) -> Unit,
     deleteCover: (BookInfoEvent.OnDeleteCover) -> Unit,
@@ -46,6 +48,8 @@ fun BookInfoBottomSheet(
                 file = file,
                 loadingFile = loadingFile,
                 showPathDialog = showPathDialog,
+                showSeriesDialog = showSeriesDialog,
+                showTagsDialog = showTagsDialog,
                 dismissBottomSheet = dismissBottomSheet
             )
         }

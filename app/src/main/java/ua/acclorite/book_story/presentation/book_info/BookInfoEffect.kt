@@ -26,6 +26,12 @@ sealed class BookInfoEffect {
 
     data object OnPathChanged : BookInfoEffect()
 
+    data object OnSeriesChanged : BookInfoEffect()
+
+    data object OnTagsChanged : BookInfoEffect()
+
+    data class OnNavigateToNextVolume(val bookId: Int) : BookInfoEffect()
+
     data object OnBookDeleted : BookInfoEffect()
 
     data object OnBookMoved : BookInfoEffect()

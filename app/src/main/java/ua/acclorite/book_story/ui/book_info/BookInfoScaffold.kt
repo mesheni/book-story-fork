@@ -30,7 +30,10 @@ fun BookInfoScaffold(
     showDescriptionDialog: (BookInfoEvent.OnShowDescriptionDialog) -> Unit,
     showMoveDialog: (BookInfoEvent.OnShowMoveDialog) -> Unit,
     showDeleteDialog: (BookInfoEvent.OnShowDeleteDialog) -> Unit,
+    nextVolumeBookId: Int?,
+    nextVolumeTitle: String?,
     navigateToReader: (BookInfoEvent.OnNavigateToReader) -> Unit,
+    navigateToNextVolume: (BookInfoEvent.OnNavigateToNextVolume) -> Unit,
     navigateBack: (BookInfoEvent.OnNavigateBack) -> Unit
 ) {
     Scaffold(
@@ -58,7 +61,10 @@ fun BookInfoScaffold(
             showChangeCoverBottomSheet = showChangeCoverBottomSheet,
             showMoveDialog = showMoveDialog,
             showDeleteDialog = showDeleteDialog,
-            navigateToReader = navigateToReader
+            nextVolumeBookId = nextVolumeBookId,
+            nextVolumeTitle = nextVolumeTitle,
+            navigateToReader = navigateToReader,
+            navigateToNextVolume = navigateToNextVolume
         )
     }
 }

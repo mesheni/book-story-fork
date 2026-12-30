@@ -23,6 +23,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import ua.acclorite.book_story.domain.model.library.LibrarySmartCollection
+import ua.acclorite.book_story.domain.model.library.filterBySmartCollection
+import ua.acclorite.book_story.domain.repository.NoteRepository
 import ua.acclorite.book_story.domain.use_case.book.DeleteBookUseCase
 import ua.acclorite.book_story.domain.use_case.book.SearchBooksUseCase
 import ua.acclorite.book_story.domain.use_case.book.UpdateBookUseCase
@@ -36,7 +39,8 @@ import kotlin.coroutines.coroutineContext
 class LibraryModel @Inject constructor(
     private val updateBookUseCase: UpdateBookUseCase,
     private val searchBooksUseCase: SearchBooksUseCase,
-    private val deleteBookUseCase: DeleteBookUseCase
+    private val deleteBookUseCase: DeleteBookUseCase,
+    private val noteRepository: NoteRepository
 ) : ViewModel() {
 
     private val mutex = Mutex()
@@ -88,13 +92,39 @@ class LibraryModel @Inject constructor(
                         }
 
                         ensureActive()
-                        val books = searchBooksUseCase(
+                        val allBooks = searchBooksUseCase(
                             if (_state.value.showSearch) _state.value.searchQuery
                             else ""
-                        ).map { book -> SelectableBook(book, false) }
+                        )
+                        val availableTags = allBooks
+                            .flatMap { it.tags }
+                            .map { it.trim() }
+                            .filter { it.isNotEmpty() }
+                            .distinct()
+                            .sorted()
+                        val hasReadingEstimates = allBooks.any { it.estimatedMinutesLeft != null }
+                        val smartCollection = _state.value.activeSmartCollection
+                        val selectedTag = _state.value.selectedTag
+                        val smartFiltered = if (smartCollection != null) {
+                            val noteBookIds = if (smartCollection == LibrarySmartCollection.WITH_NOTES) {
+                                runCatching { noteRepository.getBookIdsWithNotes() }.getOrDefault(emptySet())
+                            } else emptySet()
+                            filterBySmartCollection(
+                                books = allBooks,
+                                collection = smartCollection,
+                                nowMillis = System.currentTimeMillis(),
+                                bookIdsWithNotes = noteBookIds
+                            )
+                        } else allBooks
+                        val filtered = if (selectedTag != null) {
+                            smartFiltered.filter { selectedTag in it.tags }
+                        } else smartFiltered
+                        val books = filtered.map { book -> SelectableBook(book, false) }
                         _state.update {
                             it.copy(
                                 books = books,
+                                availableTags = availableTags,
+                                hasReadingEstimates = hasReadingEstimates,
                                 hasSelectedItems = false,
                                 isLoading = false
                             )
@@ -301,6 +331,30 @@ class LibraryModel @Inject constructor(
                             bottomSheet = null
                         )
                     }
+                }
+
+                is LibraryEvent.OnSelectSmartCollection -> {
+                    _state.update {
+                        it.copy(activeSmartCollection = event.collection)
+                    }
+                    onEvent(
+                        LibraryEvent.OnRefreshList(
+                            loading = false,
+                            hideSearch = false
+                        )
+                    )
+                }
+
+                is LibraryEvent.OnSelectTag -> {
+                    _state.update {
+                        it.copy(selectedTag = event.tag)
+                    }
+                    onEvent(
+                        LibraryEvent.OnRefreshList(
+                            loading = false,
+                            hideSearch = false
+                        )
+                    )
                 }
 
                 is LibraryEvent.OnNavigateToLibrarySettings -> {

@@ -9,11 +9,16 @@ package ua.acclorite.book_story.presentation.library
 import androidx.compose.runtime.Immutable
 import ua.acclorite.book_story.core.BottomSheet
 import ua.acclorite.book_story.core.Dialog
+import ua.acclorite.book_story.domain.model.library.LibrarySmartCollection
 import ua.acclorite.book_story.presentation.library.model.SelectableBook
 
 @Immutable
 data class LibraryState(
     val books: List<SelectableBook> = emptyList(),
+    val availableTags: List<String> = emptyList(),
+    val hasReadingEstimates: Boolean = false,
+    val activeSmartCollection: LibrarySmartCollection? = null,
+    val selectedTag: String? = null,
 
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,

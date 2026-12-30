@@ -20,6 +20,8 @@ data class BookInfoState(
     val loadingFile: Boolean = true,
 
     val canResetCover: Boolean = false,
+    val nextVolumeBookId: Int? = null,
+    val nextVolumeTitle: String? = null,
 
     val dialog: Dialog? = null,
     val bottomSheet: BottomSheet? = null

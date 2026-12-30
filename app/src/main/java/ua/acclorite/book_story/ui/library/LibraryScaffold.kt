@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import ua.acclorite.book_story.domain.model.library.Category
+import ua.acclorite.book_story.domain.model.library.LibraryGrouping
 import ua.acclorite.book_story.presentation.library.LibraryEvent
 import ua.acclorite.book_story.presentation.library.recentBooks
 import ua.acclorite.book_story.presentation.library.model.LibraryLayout
@@ -49,6 +50,9 @@ fun LibraryScaffold(
     layout: LibraryLayout,
     gridSize: Int,
     autoGridSize: Boolean,
+    grouping: LibraryGrouping,
+    twoPane: Boolean,
+    onSelectBookForPane: (Int) -> Unit,
     categories: List<Category>,
     showDefaultCategory: Boolean,
     perCategorySort: Boolean,
@@ -123,6 +127,9 @@ fun LibraryScaffold(
                 layout = layout,
                 gridSize = gridSize,
                 autoGridSize = autoGridSize,
+                grouping = grouping,
+                twoPane = twoPane,
+                onSelectBookForPane = onSelectBookForPane,
                 hasSelectedItems = hasSelectedItems,
                 titlePosition = titlePosition,
                 readButton = readButton,

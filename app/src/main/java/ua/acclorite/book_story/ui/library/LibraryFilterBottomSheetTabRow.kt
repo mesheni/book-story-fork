@@ -19,6 +19,7 @@ fun LibraryFilterBottomSheetTabRow(
     val tabItems = listOf(
         stringResource(id = R.string.sort_tab),
         stringResource(id = R.string.display_tab),
+        stringResource(id = R.string.smart_collections_tab),
     )
 
     ModalBottomSheetTabRow(

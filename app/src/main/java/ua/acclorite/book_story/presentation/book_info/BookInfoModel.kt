@@ -20,11 +20,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import ua.acclorite.book_story.domain.model.library.Book
+import ua.acclorite.book_story.domain.model.library.nextSeriesVolume
 import ua.acclorite.book_story.domain.use_case.book.CanResetCoverImageUseCase
 import ua.acclorite.book_story.domain.use_case.book.DeleteBookUseCase
 import ua.acclorite.book_story.domain.use_case.book.GetBookUseCase
 import ua.acclorite.book_story.domain.use_case.book.GetFileFromBookUseCase
 import ua.acclorite.book_story.domain.use_case.book.ResetCoverImageUseCase
+import ua.acclorite.book_story.domain.use_case.book.SearchBooksUseCase
 import ua.acclorite.book_story.domain.use_case.book.UpdateBookUseCase
 import ua.acclorite.book_story.domain.use_case.book.UpdateCoverImageUseCase
 import ua.acclorite.book_story.presentation.browse.BrowseScreen
@@ -41,7 +44,8 @@ class BookInfoModel @Inject constructor(
     private val getFileFromBookUseCase: GetFileFromBookUseCase,
     private val deleteBookUseCase: DeleteBookUseCase,
     private val canResetCoverImageUseCase: CanResetCoverImageUseCase,
-    private val resetCoverImageUseCase: ResetCoverImageUseCase
+    private val resetCoverImageUseCase: ResetCoverImageUseCase,
+    private val searchBooksUseCase: SearchBooksUseCase
 ) : ViewModel() {
 
     private val mutex = Mutex()
@@ -183,6 +187,7 @@ class BookInfoModel @Inject constructor(
                             )
                         }
                         updateBookUseCase(_state.value.book)
+                        updateNextVolume(_state.value.book)
 
                         LibraryScreen.refreshListChannel.trySend(0)
                         HistoryScreen.refreshListChannel.trySend(0)
@@ -278,6 +283,67 @@ class BookInfoModel @Inject constructor(
                     }
                 }
 
+                is BookInfoEvent.OnShowSeriesDialog -> {
+                    _state.update {
+                        it.copy(
+                            dialog = BookInfoScreen.SERIES_DIALOG
+                        )
+                    }
+                }
+
+                is BookInfoEvent.OnActionSeriesDialog -> {
+                    withContext(Dispatchers.Default) {
+                        val updated = _state.value.book.copy(
+                            series = event.series?.trim()?.takeIf { it.isNotEmpty() },
+                            seriesIndex = event.seriesIndex,
+                            manualSeriesOrder = event.manualSeriesOrder
+                        )
+                        _state.update {
+                            it.copy(
+                                book = updated,
+                                dialog = null
+                            )
+                        }
+                        updateBookUseCase(updated)
+                        updateNextVolume(updated)
+
+                        LibraryScreen.refreshListChannel.trySend(0)
+                        HistoryScreen.refreshListChannel.trySend(0)
+
+                        _effects.emit(BookInfoEffect.OnSeriesChanged)
+                    }
+                }
+
+                is BookInfoEvent.OnShowTagsDialog -> {
+                    _state.update {
+                        it.copy(
+                            dialog = BookInfoScreen.TAGS_DIALOG
+                        )
+                    }
+                }
+
+                is BookInfoEvent.OnActionTagsDialog -> {
+                    withContext(Dispatchers.Default) {
+                        val tags = event.tags
+                            .map { it.trim() }
+                            .filter { it.isNotEmpty() }
+                            .distinct()
+                        val updated = _state.value.book.copy(tags = tags)
+                        _state.update {
+                            it.copy(
+                                book = updated,
+                                dialog = null
+                            )
+                        }
+                        updateBookUseCase(updated)
+
+                        LibraryScreen.refreshListChannel.trySend(0)
+                        HistoryScreen.refreshListChannel.trySend(0)
+
+                        _effects.emit(BookInfoEffect.OnTagsChanged)
+                    }
+                }
+
                 is BookInfoEvent.OnShowDeleteDialog -> {
                     _state.update {
                         it.copy(
@@ -352,8 +418,31 @@ class BookInfoModel @Inject constructor(
                 is BookInfoEvent.OnNavigateToReader -> {
                     _effects.emit(BookInfoEffect.OnNavigateToReader)
                 }
+
+                is BookInfoEvent.OnNavigateToNextVolume -> {
+                    _state.value.nextVolumeBookId?.let { nextId ->
+                        _effects.emit(BookInfoEffect.OnNavigateToNextVolume(nextId))
+                    }
+                }
             }
         }.also { eventStack.add(it) }
+    }
+
+    private suspend fun updateNextVolume(book: Book) {
+        val next = if (book.series.isNullOrBlank()) {
+            null
+        } else {
+            val allBooks = runCatching { searchBooksUseCase("") }.getOrDefault(emptyList())
+            nextSeriesVolume(book, allBooks)
+        }
+        _state.update { current ->
+            if (current.book.id == book.id) {
+                current.copy(
+                    nextVolumeBookId = next?.id,
+                    nextVolumeTitle = next?.title
+                )
+            } else current
+        }
     }
 
     fun init(
@@ -378,6 +467,7 @@ class BookInfoModel @Inject constructor(
 
             if (changePath) onEvent(BookInfoEvent.OnShowPathDialog)
             onEvent(BookInfoEvent.OnCheckCoverReset)
+            updateNextVolume(book)
 
             val file = getFileFromBookUseCase(bookId)
             _state.update {

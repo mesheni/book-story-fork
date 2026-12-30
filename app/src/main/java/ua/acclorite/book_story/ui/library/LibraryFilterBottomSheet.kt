@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import ua.acclorite.book_story.domain.model.library.Category
+import ua.acclorite.book_story.domain.model.library.LibrarySmartCollection
 import ua.acclorite.book_story.presentation.library.LibraryEvent
 import ua.acclorite.book_story.presentation.library.model.LibrarySortOrder
 import ua.acclorite.book_story.presentation.settings.SettingsEvent
@@ -42,9 +43,15 @@ fun LibraryFilterBottomSheet(
     sortOrder: LibrarySortOrder,
     sortOrderDescending: Boolean,
     perCategorySort: Boolean,
+    activeSmartCollection: LibrarySmartCollection?,
+    selectedTag: String?,
+    availableTags: List<String>,
+    hasReadingEstimates: Boolean,
     changeSortOrder: (LibrarySortOrder) -> Unit,
     changeSortOrderDescending: (Boolean) -> Unit,
     updateCategory: (SettingsEvent.OnUpdateCategory) -> Unit,
+    selectSmartCollection: (LibraryEvent.OnSelectSmartCollection) -> Unit,
+    selectTag: (LibraryEvent.OnSelectTag) -> Unit,
     dismissBottomSheet: (LibraryEvent.OnDismissBottomSheet) -> Unit
 ) {
     val currentCategory = remember(
@@ -60,7 +67,7 @@ fun LibraryFilterBottomSheet(
     }
 
     val scope = rememberCoroutineScope()
-    val pagerState = rememberPagerState(initialPage) { 2 }
+    val pagerState = rememberPagerState(initialPage) { 3 }
     DisposableEffect(Unit) { onDispose { initialPage = pagerState.currentPage } }
 
     ModalBottomSheet(
@@ -124,6 +131,23 @@ fun LibraryFilterBottomSheet(
                             showDivider = false
                         )
                     }
+                }
+
+                2 -> {
+                    LibrarySmartCollectionsPage(
+                        activeSmartCollection = activeSmartCollection,
+                        selectedTag = selectedTag,
+                        availableTags = availableTags,
+                        hasReadingEstimates = hasReadingEstimates,
+                        selectSmartCollection = { collection ->
+                            selectSmartCollection(
+                                LibraryEvent.OnSelectSmartCollection(collection)
+                            )
+                        },
+                        selectTag = { tag ->
+                            selectTag(LibraryEvent.OnSelectTag(tag))
+                        }
+                    )
                 }
             }
         }

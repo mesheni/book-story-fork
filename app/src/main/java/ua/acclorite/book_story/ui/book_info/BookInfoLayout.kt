@@ -33,7 +33,10 @@ fun BookInfoLayout(
     showDescriptionDialog: (BookInfoEvent.OnShowDescriptionDialog) -> Unit,
     showMoveDialog: (BookInfoEvent.OnShowMoveDialog) -> Unit,
     showDeleteDialog: (BookInfoEvent.OnShowDeleteDialog) -> Unit,
-    navigateToReader: (BookInfoEvent.OnNavigateToReader) -> Unit
+    nextVolumeBookId: Int?,
+    nextVolumeTitle: String?,
+    navigateToReader: (BookInfoEvent.OnNavigateToReader) -> Unit,
+    navigateToNextVolume: (BookInfoEvent.OnNavigateToNextVolume) -> Unit
 ) {
     LazyColumnWithScrollbar(
         modifier = Modifier.fillMaxSize(),
@@ -82,7 +85,10 @@ fun BookInfoLayout(
             Spacer(Modifier.height(18.dp))
             BookInfoLayoutButton(
                 book = book,
-                navigateToReader = navigateToReader
+                nextVolumeBookId = nextVolumeBookId,
+                nextVolumeTitle = nextVolumeTitle,
+                navigateToReader = navigateToReader,
+                navigateToNextVolume = navigateToNextVolume
             )
         }
     }

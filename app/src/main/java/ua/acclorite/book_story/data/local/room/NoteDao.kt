@@ -21,6 +21,9 @@ interface NoteDao {
     @Query("SELECT * FROM NoteEntity WHERE bookId = :bookId ORDER BY createdAt DESC")
     fun getNotesForBook(bookId: Int): Flow<List<NoteEntity>>
 
+    @Query("SELECT DISTINCT bookId FROM NoteEntity")
+    suspend fun getBookIdsWithNotes(): List<Int>
+
     @Insert
     suspend fun insertNote(note: NoteEntity): Long
 

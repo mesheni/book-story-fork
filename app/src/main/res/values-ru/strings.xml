@@ -706,6 +706,30 @@
     <string name="home_quote_empty">Добавьте выделения, чтобы увидеть здесь цитату</string>
     <string name="home_quote_unknown_book">Неизвестная книга</string>
     <string name="home_blocks_empty">Все блоки главной скрыты</string>
+    <string name="smart_collections_tab">Подборки</string>
+    <string name="smart_collections_title">Умные подборки</string>
+    <string name="smart_collection_all">Все книги</string>
+    <string name="smart_collection_long_unopened">Давно не открывал</string>
+    <string name="smart_collection_with_notes">С заметками</string>
+    <string name="smart_collection_less_than_hour">Осталось меньше часа</string>
+    <string name="tags_filter_title">Теги</string>
+    <string name="tags_filter_all">Все теги</string>
+    <string name="library_select_book_hint">Выберите книгу, чтобы увидеть подробности</string>
+    <string name="book_details_action">Подробнее</string>
+    <string name="next_volume_action">Следующий том: %1$s</string>
+    <string name="series_label">Серия: %1$s</string>
+    <string name="series_with_order">Серия: %1$s · %2$s</string>
+    <string name="series_dialog_title">Серия и том</string>
+    <string name="series_name_option">Серия</string>
+    <string name="series_index_option">Номер тома</string>
+    <string name="series_manual_order_option">Ручной порядок (необязательно)</string>
+    <string name="series_option">Серия</string>
+    <string name="series_order_label">Порядок тома</string>
+    <string name="series_order_manual_value">Вручную: %1$s</string>
+    <string name="tags_option">Теги</string>
+    <string name="tags_empty">Нет тегов</string>
+    <string name="series_changed">Серия обновлена</string>
+    <string name="tags_changed">Теги обновлены</string>
 </resources>
 
 

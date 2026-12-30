@@ -6,10 +6,14 @@
 
 package ua.acclorite.book_story.ui.book_info
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -23,23 +27,47 @@ import ua.acclorite.book_story.ui.common.components.common.StyledText
 @Composable
 fun BookInfoLayoutButton(
     book: Book,
-    navigateToReader: (BookInfoEvent.OnNavigateToReader) -> Unit
+    nextVolumeBookId: Int?,
+    nextVolumeTitle: String?,
+    navigateToReader: (BookInfoEvent.OnNavigateToReader) -> Unit,
+    navigateToNextVolume: (BookInfoEvent.OnNavigateToNextVolume) -> Unit
 ) {
-    Button(
-        modifier = Modifier
+    Column(
+        Modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp),
-        shape = CircleShape,
-        onClick = {
-            navigateToReader(BookInfoEvent.OnNavigateToReader)
-        }
+            .padding(horizontal = 18.dp)
     ) {
-        StyledText(
-            text = if (book.progress == 0f) stringResource(id = R.string.start_reading)
-            else stringResource(
-                id = R.string.continue_reading_query,
-                "${book.progress.calculateProgress(1)}%"
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            shape = CircleShape,
+            onClick = {
+                navigateToReader(BookInfoEvent.OnNavigateToReader)
+            }
+        ) {
+            StyledText(
+                text = if (book.progress == 0f) stringResource(id = R.string.start_reading)
+                else stringResource(
+                    id = R.string.continue_reading_query,
+                    "${book.progress.calculateProgress(1)}%"
+                )
             )
-        )
+        }
+
+        if (nextVolumeBookId != null) {
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                shape = CircleShape,
+                onClick = { navigateToNextVolume(BookInfoEvent.OnNavigateToNextVolume) }
+            ) {
+                StyledText(
+                    text = stringResource(
+                        id = R.string.next_volume_action,
+                        nextVolumeTitle.orEmpty()
+                    ),
+                    maxLines = 1
+                )
+            }
+        }
     }
 }

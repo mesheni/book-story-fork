@@ -34,6 +34,8 @@ fun BookInfoDetailsBottomSheet(
     file: File?,
     loadingFile: Boolean,
     showPathDialog: (BookInfoEvent.OnShowPathDialog) -> Unit,
+    showSeriesDialog: (BookInfoEvent.OnShowSeriesDialog) -> Unit,
+    showTagsDialog: (BookInfoEvent.OnShowTagsDialog) -> Unit,
     dismissBottomSheet: (BookInfoEvent.OnDismissBottomSheet) -> Unit
 ) {
     val pattern = remember { SimpleDateFormat("HH:mm dd MMM yyyy", Locale.getDefault()) }
@@ -120,6 +122,47 @@ fun BookInfoDetailsBottomSheet(
                     label = stringResource(id = R.string.file_size),
                     text = fileSize.ifBlank { stringResource(id = R.string.unknown) },
                     editable = false
+                )
+            }
+
+            item {
+                BookInfoDetailsBottomSheetItem(
+                    label = stringResource(id = R.string.series_option),
+                    text = book.series?.takeIf { it.isNotBlank() }
+                        ?: stringResource(id = R.string.no_series),
+                    editable = true,
+                    onEdit = {
+                        showSeriesDialog(BookInfoEvent.OnShowSeriesDialog)
+                    }
+                )
+            }
+
+            item {
+                val seriesOrder = book.manualSeriesOrder?.toFloat() ?: book.seriesIndex
+                if (seriesOrder != null) {
+                    BookInfoDetailsBottomSheetItem(
+                        label = stringResource(id = R.string.series_order_label),
+                        text = if (book.manualSeriesOrder != null) {
+                            stringResource(id = R.string.series_order_manual_value, seriesOrder)
+                        } else {
+                            seriesOrder.toInt().takeIf { seriesOrder % 1f == 0f }?.toString()
+                                ?: seriesOrder.toString()
+                        },
+                        editable = false
+                    )
+                }
+            }
+
+            item {
+                BookInfoDetailsBottomSheetItem(
+                    label = stringResource(id = R.string.tags_option),
+                    text = book.tags.joinToString(", ").ifBlank {
+                        stringResource(id = R.string.tags_empty)
+                    },
+                    editable = true,
+                    onEdit = {
+                        showTagsDialog(BookInfoEvent.OnShowTagsDialog)
+                    }
                 )
             }
         }

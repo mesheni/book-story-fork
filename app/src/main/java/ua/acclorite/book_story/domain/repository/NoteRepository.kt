@@ -14,6 +14,8 @@ interface NoteRepository {
 
     fun getNotesForBook(bookId: Int): Flow<List<Note>>
 
+    suspend fun getBookIdsWithNotes(): Set<Int>
+
     suspend fun insertNote(note: Note): Result<Long>
 
     suspend fun updateNote(note: Note): Result<Unit>

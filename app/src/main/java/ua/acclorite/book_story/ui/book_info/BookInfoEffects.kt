@@ -67,6 +67,21 @@ fun BookInfoEffects(effects: SharedFlow<BookInfoEffect>, book: Book) {
                         .showToast(context = context)
                 }
 
+                is BookInfoEffect.OnSeriesChanged -> {
+                    context.getString(R.string.series_changed)
+                        .showToast(context = context)
+                }
+
+                is BookInfoEffect.OnTagsChanged -> {
+                    context.getString(R.string.tags_changed)
+                        .showToast(context = context)
+                }
+
+                is BookInfoEffect.OnNavigateToNextVolume -> {
+                    HistoryScreen.insertHistoryChannel.trySend(effect.bookId)
+                    navigator.push(ReaderScreen(effect.bookId))
+                }
+
                 is BookInfoEffect.OnBookDeleted -> {
                     context.getString(R.string.book_deleted)
                         .showToast(context = context)

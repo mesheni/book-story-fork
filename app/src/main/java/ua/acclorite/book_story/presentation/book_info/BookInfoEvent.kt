@@ -53,6 +53,20 @@ sealed class BookInfoEvent {
         val path: String
     ) : BookInfoEvent()
 
+    data object OnShowSeriesDialog : BookInfoEvent()
+
+    data class OnActionSeriesDialog(
+        val series: String?,
+        val seriesIndex: Float?,
+        val manualSeriesOrder: Int?
+    ) : BookInfoEvent()
+
+    data object OnShowTagsDialog : BookInfoEvent()
+
+    data class OnActionTagsDialog(
+        val tags: List<String>
+    ) : BookInfoEvent()
+
     data object OnShowDeleteDialog : BookInfoEvent()
 
     data object OnActionDeleteDialog : BookInfoEvent()
@@ -70,4 +84,6 @@ sealed class BookInfoEvent {
     data object OnNavigateToLibrarySettings : BookInfoEvent()
 
     data object OnNavigateToReader : BookInfoEvent()
+
+    data object OnNavigateToNextVolume : BookInfoEvent()
 }

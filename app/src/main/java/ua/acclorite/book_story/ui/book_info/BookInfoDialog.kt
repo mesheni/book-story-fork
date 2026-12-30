@@ -22,6 +22,8 @@ fun BookInfoDialog(
     actionAuthorDialog: (BookInfoEvent.OnActionAuthorDialog) -> Unit,
     actionDescriptionDialog: (BookInfoEvent.OnActionDescriptionDialog) -> Unit,
     actionPathDialog: (BookInfoEvent.OnActionPathDialog) -> Unit,
+    actionSeriesDialog: (BookInfoEvent.OnActionSeriesDialog) -> Unit,
+    actionTagsDialog: (BookInfoEvent.OnActionTagsDialog) -> Unit,
     actionDeleteDialog: (BookInfoEvent.OnActionDeleteDialog) -> Unit,
     actionMoveDialog: (BookInfoEvent.OnActionMoveDialog) -> Unit,
     dismissDialog: (BookInfoEvent.OnDismissDialog) -> Unit,
@@ -73,6 +75,22 @@ fun BookInfoDialog(
             BookInfoPathDialog(
                 book = book,
                 actionPathDialog = actionPathDialog,
+                dismissDialog = dismissDialog
+            )
+        }
+
+        BookInfoScreen.SERIES_DIALOG -> {
+            BookInfoSeriesDialog(
+                book = book,
+                actionSeriesDialog = actionSeriesDialog,
+                dismissDialog = dismissDialog
+            )
+        }
+
+        BookInfoScreen.TAGS_DIALOG -> {
+            BookInfoTagsDialog(
+                book = book,
+                actionTagsDialog = actionTagsDialog,
                 dismissDialog = dismissDialog
             )
         }

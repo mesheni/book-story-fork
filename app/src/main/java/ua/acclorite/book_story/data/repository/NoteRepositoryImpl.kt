@@ -34,6 +34,10 @@ class NoteRepositoryImpl @Inject constructor(
             .flowOn(Dispatchers.IO)
     }
 
+    override suspend fun getBookIdsWithNotes(): Set<Int> = withContext(Dispatchers.IO) {
+        database.noteDao.getBookIdsWithNotes().toSet()
+    }
+
     override suspend fun insertNote(note: Note): Result<Long> = runCatching {
         withContext(Dispatchers.IO) {
             database.noteDao.insertNote(noteMapper.toNoteEntity(note))

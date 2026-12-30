@@ -16,6 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import ua.acclorite.book_story.core.helpers.compareByWithOrder
 import ua.acclorite.book_story.domain.model.library.Category
+import ua.acclorite.book_story.domain.model.library.LibraryGrouping
+import ua.acclorite.book_story.domain.model.library.librarySections
 import ua.acclorite.book_story.presentation.library.LibraryEvent
 import ua.acclorite.book_story.presentation.library.model.LibraryLayout
 import ua.acclorite.book_story.presentation.library.model.LibrarySortOrder
@@ -35,6 +37,9 @@ fun LibraryPager(
     layout: LibraryLayout,
     gridSize: Int,
     autoGridSize: Boolean,
+    grouping: LibraryGrouping,
+    twoPane: Boolean,
+    onSelectBookForPane: (Int) -> Unit,
     hasSelectedItems: Boolean,
     titlePosition: LibraryTitlePosition,
     readButton: Boolean,
@@ -122,8 +127,18 @@ fun LibraryPager(
 
         Box(modifier = Modifier.fillMaxSize()) {
             DefaultTransition(visible = !isLoading) {
+                val sections = remember(category.value, grouping) {
+                    val byId = category.value.associateBy { it.data.id }
+                    librarySections(category.value.map { it.data }, grouping).map { section ->
+                        LibraryBookSection(
+                            title = section.title,
+                            books = section.books.mapNotNull { byId[it.id] }
+                        )
+                    }
+                }
                 LibraryLayout(
-                    books = category.value,
+                    sections = sections,
+                    grouping = grouping,
                     gridSize = gridSize,
                     autoGridSize = autoGridSize,
                     layout = layout
@@ -144,11 +159,15 @@ fun LibraryPager(
                             )
                         },
                         navigateToBookInfo = {
-                            navigateToBookInfo(
-                                LibraryEvent.OnNavigateToBookInfo(
-                                    book.data.id
+                            if (twoPane) {
+                                onSelectBookForPane(book.data.id)
+                            } else {
+                                navigateToBookInfo(
+                                    LibraryEvent.OnNavigateToBookInfo(
+                                        book.data.id
+                                    )
                                 )
-                            )
+                            }
                         },
                         navigateToReader = {
                             navigateToReader(

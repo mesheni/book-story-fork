@@ -8,6 +8,7 @@ package ua.acclorite.book_story.presentation.library
 
 import androidx.compose.runtime.Immutable
 import ua.acclorite.book_story.domain.model.library.Category
+import ua.acclorite.book_story.domain.model.library.LibrarySmartCollection
 import ua.acclorite.book_story.presentation.library.model.SelectableBook
 
 @Immutable
@@ -55,6 +56,14 @@ sealed class LibraryEvent {
     data object OnShowFilterBottomSheet : LibraryEvent()
 
     data object OnDismissBottomSheet : LibraryEvent()
+
+    data class OnSelectSmartCollection(
+        val collection: LibrarySmartCollection?
+    ) : LibraryEvent()
+
+    data class OnSelectTag(
+        val tag: String?
+    ) : LibraryEvent()
 
     data object OnNavigateToLibrarySettings : LibraryEvent()
 

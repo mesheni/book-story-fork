@@ -14,6 +14,8 @@ import androidx.compose.ui.focus.FocusRequester
 import ua.acclorite.book_story.core.BottomSheet
 import ua.acclorite.book_story.core.Dialog
 import ua.acclorite.book_story.domain.model.library.Category
+import ua.acclorite.book_story.domain.model.library.LibraryGrouping
+import ua.acclorite.book_story.domain.model.library.LibrarySmartCollection
 import ua.acclorite.book_story.presentation.library.LibraryEvent
 import ua.acclorite.book_story.presentation.library.model.LibraryLayout
 import ua.acclorite.book_story.presentation.library.model.LibrarySortOrder
@@ -48,6 +50,13 @@ fun LibraryContent(
     layout: LibraryLayout,
     gridSize: Int,
     autoGridSize: Boolean,
+    grouping: LibraryGrouping,
+    twoPane: Boolean,
+    onSelectBookForPane: (Int) -> Unit,
+    activeSmartCollection: LibrarySmartCollection?,
+    selectedTag: String?,
+    availableTags: List<String>,
+    hasReadingEstimates: Boolean,
     refreshState: PullRefreshState,
     dialog: Dialog?,
     bottomSheet: BottomSheet?,
@@ -68,6 +77,8 @@ fun LibraryContent(
     dismissDialog: (LibraryEvent.OnDismissDialog) -> Unit,
     showFilterBottomSheet: (LibraryEvent.OnShowFilterBottomSheet) -> Unit,
     dismissBottomSheet: (LibraryEvent.OnDismissBottomSheet) -> Unit,
+    selectSmartCollection: (LibraryEvent.OnSelectSmartCollection) -> Unit,
+    selectTag: (LibraryEvent.OnSelectTag) -> Unit,
     navigateToBrowse: (LibraryEvent.OnNavigateToBrowse) -> Unit,
     navigateToBookInfo: (LibraryEvent.OnNavigateToBookInfo) -> Unit,
     navigateToReader: (LibraryEvent.OnNavigateToReader) -> Unit,
@@ -92,9 +103,15 @@ fun LibraryContent(
         sortOrder = sortOrder,
         sortOrderDescending = sortOrderDescending,
         perCategorySort = perCategorySort,
+        activeSmartCollection = activeSmartCollection,
+        selectedTag = selectedTag,
+        availableTags = availableTags,
+        hasReadingEstimates = hasReadingEstimates,
         changeSortOrder = changeSortOrder,
         changeSortOrderDescending = changeSortOrderDescending,
         updateCategory = updateCategory,
+        selectSmartCollection = selectSmartCollection,
+        selectTag = selectTag,
         dismissBottomSheet = dismissBottomSheet
     )
 
@@ -117,6 +134,9 @@ fun LibraryContent(
         layout = layout,
         gridSize = gridSize,
         autoGridSize = autoGridSize,
+        grouping = grouping,
+        twoPane = twoPane,
+        onSelectBookForPane = onSelectBookForPane,
         categories = categories,
         showDefaultCategory = showDefaultCategory,
         perCategorySort = perCategorySort,
