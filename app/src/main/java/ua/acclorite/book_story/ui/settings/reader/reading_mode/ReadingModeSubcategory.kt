@@ -21,6 +21,7 @@ import ua.acclorite.book_story.ui.settings.reader.reading_mode.components.Horizo
 import ua.acclorite.book_story.ui.settings.reader.reading_mode.components.HorizontalGesturePullAnimOption
 import ua.acclorite.book_story.ui.settings.reader.reading_mode.components.HorizontalGestureScrollOption
 import ua.acclorite.book_story.ui.settings.reader.reading_mode.components.HorizontalGestureSensitivityOption
+import ua.acclorite.book_story.ui.settings.reader.reading_mode.components.ReaderProfileOption
 
 fun LazyListScope.ReadingModeSubcategory(
     titleColor: @Composable () -> Color = { MaterialTheme.colorScheme.primary },
@@ -34,6 +35,10 @@ fun LazyListScope.ReadingModeSubcategory(
         showTitle = showTitle,
         showDivider = showDivider
     ) {
+        item {
+            ReaderProfileOption()
+        }
+
         item {
             HorizontalGestureOption()
         }

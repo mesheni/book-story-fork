@@ -32,6 +32,11 @@ import ua.acclorite.book_story.core.language.LanguageUtils
 import ua.acclorite.book_story.core.log.logI
 import ua.acclorite.book_story.data.local.data_store.DataStore
 import ua.acclorite.book_story.data.settings.model.Setting
+import ua.acclorite.book_story.domain.model.home.HomeBlock
+import ua.acclorite.book_story.domain.model.home.normalizeHomeBlockOrder
+import ua.acclorite.book_story.domain.model.library.LibraryGrouping
+import ua.acclorite.book_story.domain.model.reader.ReaderProfile
+import ua.acclorite.book_story.domain.model.reader.TouchZoneAction
 import ua.acclorite.book_story.domain.model.statistics.DailyReadingGoalSettings
 import ua.acclorite.book_story.domain.model.statistics.quantizeDailyGoalMinutes
 import ua.acclorite.book_story.presentation.browse.model.BrowseLayout
@@ -39,6 +44,7 @@ import ua.acclorite.book_story.presentation.browse.model.BrowseSortOrder
 import ua.acclorite.book_story.presentation.library.model.LibraryLayout
 import ua.acclorite.book_story.presentation.library.model.LibrarySortOrder
 import ua.acclorite.book_story.presentation.library.model.LibraryTitlePosition
+import ua.acclorite.book_story.presentation.main.StartDestination
 import ua.acclorite.book_story.presentation.reader.model.ReaderColorEffects
 import ua.acclorite.book_story.presentation.reader.model.ReaderFontThickness
 import ua.acclorite.book_story.presentation.reader.model.ReaderHorizontalGesture
@@ -116,6 +122,31 @@ class SettingsManager @Inject constructor(
     )
     val showStartScreen = setting<Boolean, Boolean>(
         key = booleanPreferencesKey("guide"), default = true
+    )
+    val startDestination = setting<StartDestination, String>(
+        key = stringPreferencesKey("start_destination"),
+        default = StartDestination.LIBRARY,
+        serialize = { it.name },
+        deserialize = {
+            runCatching { StartDestination.valueOf(it) }.getOrDefault(StartDestination.LIBRARY)
+        }
+    )
+    val homeBlockOrder = setting<List<String>, String>(
+        key = stringPreferencesKey("home_block_order"),
+        default = HomeBlock.entries.map { it.id },
+        serialize = { it.joinToString(",") },
+        deserialize = { raw ->
+            normalizeHomeBlockOrder(raw.split(',').map { it.trim() }.filter { it.isNotEmpty() })
+                .map { it.id }
+        }
+    )
+    val homeHiddenBlocks = setting<List<String>, Set<String>>(
+        key = stringSetPreferencesKey("home_hidden_blocks"),
+        default = emptyList(),
+        serialize = { it.toSet() },
+        deserialize = { values ->
+            values.filter { value -> HomeBlock.entries.any { it.id == value } }
+        }
     )
     val doublePressExit = setting<Boolean, Boolean>(
         key = booleanPreferencesKey("double_press_exit"), default = false
@@ -267,6 +298,41 @@ class SettingsManager @Inject constructor(
     val horizontalGestureDisableScrolling = setting<Boolean, Boolean>(
         key = booleanPreferencesKey("horizontal_gesture_disable_scrolling"), default = false
     )
+    val readerProfile = setting<ReaderProfile, String>(
+        key = stringPreferencesKey("reader_profile"),
+        default = ReaderProfile.STANDARD,
+        serialize = { it.name },
+        deserialize = {
+            runCatching { ReaderProfile.valueOf(it) }.getOrDefault(ReaderProfile.STANDARD)
+        }
+    )
+    val readerTouchZonesEnabled = setting<Boolean, Boolean>(
+        key = booleanPreferencesKey("reader_touch_zones_enabled"), default = false
+    )
+    val touchZoneLeft = setting<TouchZoneAction, String>(
+        key = stringPreferencesKey("touch_zone_left"),
+        default = TouchZoneAction.PREVIOUS,
+        serialize = { it.name },
+        deserialize = {
+            runCatching { TouchZoneAction.valueOf(it) }.getOrDefault(TouchZoneAction.PREVIOUS)
+        }
+    )
+    val touchZoneCenter = setting<TouchZoneAction, String>(
+        key = stringPreferencesKey("touch_zone_center"),
+        default = TouchZoneAction.MENU,
+        serialize = { it.name },
+        deserialize = {
+            runCatching { TouchZoneAction.valueOf(it) }.getOrDefault(TouchZoneAction.MENU)
+        }
+    )
+    val touchZoneRight = setting<TouchZoneAction, String>(
+        key = stringPreferencesKey("touch_zone_right"),
+        default = TouchZoneAction.NEXT,
+        serialize = { it.name },
+        deserialize = {
+            runCatching { TouchZoneAction.valueOf(it) }.getOrDefault(TouchZoneAction.NEXT)
+        }
+    )
     val bottomBarPadding = setting<Int, Int>(
         key = intPreferencesKey("bottom_bar_padding"), default = 0
     )
@@ -372,6 +438,14 @@ class SettingsManager @Inject constructor(
     val libraryPerCategorySort = setting<Boolean, Boolean>(
         key = booleanPreferencesKey("library_per_category_sort"), default = false
     )
+    val libraryGrouping = setting<LibraryGrouping, String>(
+        key = stringPreferencesKey("library_grouping"),
+        default = LibraryGrouping.NONE,
+        serialize = { it.name },
+        deserialize = {
+            runCatching { LibraryGrouping.valueOf(it) }.getOrDefault(LibraryGrouping.NONE)
+        }
+    )
 
     /* ------ Browse ----------------------------- */
     val browseLayout = setting<BrowseLayout, String>(
@@ -423,6 +497,19 @@ class SettingsManager @Inject constructor(
             dataStore.replaceAll(merged)
             backup.keys.forEach { key -> restoreAppliers.getValue(key)(merged.getValue(key)) }
         }
+    }
+
+    fun resetReaderGestures() {
+        horizontalGesture.update(ReaderHorizontalGesture.OFF)
+        horizontalGestureScroll.update(0.7f)
+        horizontalGestureSensitivity.update(0.6f)
+        horizontalGestureAlphaAnim.update(true)
+        horizontalGesturePullAnim.update(true)
+        horizontalGestureDisableScrolling.update(false)
+        readerTouchZonesEnabled.update(false)
+        touchZoneLeft.update(TouchZoneAction.PREVIOUS)
+        touchZoneCenter.update(TouchZoneAction.MENU)
+        touchZoneRight.update(TouchZoneAction.NEXT)
     }
 
     override fun updateGoalMinutes(minutes: Int) {

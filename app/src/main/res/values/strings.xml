@@ -647,4 +647,43 @@
     <string name="notes_export_error">Could not export notes</string>
     <string name="text_search_in_progress">Searching…</string>
 
+    <!-- v1.9.1: home, start screen, grouping and reader gestures -->
+    <string name="start_destination_option">Start screen</string>
+    <string name="start_destination_home">Home</string>
+    <string name="start_destination_library">Library</string>
+    <string name="start_destination_last_book">Last book</string>
+    <string name="home_blocks_option">Home blocks</string>
+    <string name="home_block_continue">Continue reading</string>
+    <string name="home_block_continue_desc">Current book and quick resume</string>
+    <string name="home_block_recent">Recent books</string>
+    <string name="home_block_recent_desc">Recently opened books</string>
+    <string name="home_block_goal">Daily goal</string>
+    <string name="home_block_goal_desc">Progress toward today\'s reading goal</string>
+    <string name="home_block_quote">Quote of the day</string>
+    <string name="home_block_quote_desc">A highlight from your own notes</string>
+    <string name="move_up_content_desc">Move up</string>
+    <string name="move_down_content_desc">Move down</string>
+    <string name="group_library_option">Group books</string>
+    <string name="group_none">None</string>
+    <string name="group_author">Authors</string>
+    <string name="group_series">Series</string>
+    <string name="no_series">No series</string>
+    <string name="reader_profile_option">Reading profile</string>
+    <string name="reader_profile_standard">Standard</string>
+    <string name="reader_profile_compact">Compact</string>
+    <string name="reader_profile_large">Large print</string>
+    <string name="reader_profile_focus">Focus</string>
+    <string name="touch_zones_option">Touch zones</string>
+    <string name="touch_zones_enabled_option">Enable touch zones</string>
+    <string name="touch_zones_enabled_option_desc">Tap the left, center or right third of the page to run an action</string>
+    <string name="touch_zone_left">Left zone</string>
+    <string name="touch_zone_center">Center zone</string>
+    <string name="touch_zone_right">Right zone</string>
+    <string name="touch_action_menu">Menu</string>
+    <string name="touch_action_previous">Previous page</string>
+    <string name="touch_action_next">Next page</string>
+    <string name="touch_action_none">Nothing</string>
+    <string name="reset_gestures_option">Reset gestures</string>
+    <string name="reset_gestures_option_desc">Restore horizontal gesture and touch zone defaults</string>
+    <string name="reset_gestures_action">Reset</string>
 </resources>

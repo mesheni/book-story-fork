@@ -654,6 +654,45 @@
     <string name="crash_title">Упс! Произошёл сбой приложения.</string>
     <string name="crash_description">Пожалуйста, сообщите об этой ошибке наиболее удобным для вас способом.</string>
     <string name="select_all_books_content_desc">Выбрать все книги</string>
+    <!-- v1.9.1: главная, стартовый экран, группировка и жесты -->
+    <string name="start_destination_option">Стартовый экран</string>
+    <string name="start_destination_home">Главная</string>
+    <string name="start_destination_library">Библиотека</string>
+    <string name="start_destination_last_book">Последняя книга</string>
+    <string name="home_blocks_option">Блоки главной</string>
+    <string name="home_block_continue">Продолжение чтения</string>
+    <string name="home_block_continue_desc">Текущая книга и быстрый возврат к чтению</string>
+    <string name="home_block_recent">Недавние книги</string>
+    <string name="home_block_recent_desc">Недавно открытые книги</string>
+    <string name="home_block_goal">Дневная цель</string>
+    <string name="home_block_goal_desc">Прогресс дневной цели чтения</string>
+    <string name="home_block_quote">Цитата дня</string>
+    <string name="home_block_quote_desc">Выделение из ваших заметок</string>
+    <string name="move_up_content_desc">Переместить выше</string>
+    <string name="move_down_content_desc">Переместить ниже</string>
+    <string name="group_library_option">Группировать книги</string>
+    <string name="group_none">Без группировки</string>
+    <string name="group_author">По авторам</string>
+    <string name="group_series">По сериям</string>
+    <string name="no_series">Без серии</string>
+    <string name="reader_profile_option">Профиль чтения</string>
+    <string name="reader_profile_standard">Стандартный</string>
+    <string name="reader_profile_compact">Компактный</string>
+    <string name="reader_profile_large">Крупный шрифт</string>
+    <string name="reader_profile_focus">Фокус</string>
+    <string name="touch_zones_option">Зоны касания</string>
+    <string name="touch_zones_enabled_option">Включить зоны касания</string>
+    <string name="touch_zones_enabled_option_desc">Касание левой, центральной или правой трети страницы запускает действие</string>
+    <string name="touch_zone_left">Левая зона</string>
+    <string name="touch_zone_center">Центральная зона</string>
+    <string name="touch_zone_right">Правая зона</string>
+    <string name="touch_action_menu">Меню</string>
+    <string name="touch_action_previous">Предыдущая страница</string>
+    <string name="touch_action_next">Следующая страница</string>
+    <string name="touch_action_none">Ничего</string>
+    <string name="reset_gestures_option">Сбросить жесты</string>
+    <string name="reset_gestures_option_desc">Вернуть настройки горизонтального жеста и зон касания по умолчанию</string>
+    <string name="reset_gestures_action">Сбросить</string>
 </resources>
 
 

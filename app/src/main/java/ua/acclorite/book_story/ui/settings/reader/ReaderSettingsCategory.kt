@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import ua.acclorite.book_story.ui.settings.reader.chapters.ChaptersSubcategory
 import ua.acclorite.book_story.ui.settings.reader.font.FontSubcategory
+import ua.acclorite.book_story.ui.settings.reader.gestures.TouchZonesSubcategory
 import ua.acclorite.book_story.ui.settings.reader.images.ImagesSubcategory
 import ua.acclorite.book_story.ui.settings.reader.misc.MiscSubcategory
 import ua.acclorite.book_story.ui.settings.reader.padding.PaddingSubcategory
@@ -40,6 +41,9 @@ fun LazyListScope.ReaderSettingsCategory(
         titleColor = titleColor
     )
     ReadingModeSubcategory(
+        titleColor = titleColor
+    )
+    TouchZonesSubcategory(
         titleColor = titleColor
     )
     PaddingSubcategory(

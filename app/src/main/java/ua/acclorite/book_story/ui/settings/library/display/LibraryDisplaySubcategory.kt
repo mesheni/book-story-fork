@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import ua.acclorite.book_story.R
 import ua.acclorite.book_story.ui.settings.components.SettingsSubcategory
 import ua.acclorite.book_story.ui.settings.library.display.components.LibraryGridSizeOption
+import ua.acclorite.book_story.ui.settings.library.display.components.LibraryGroupingOption
 import ua.acclorite.book_story.ui.settings.library.display.components.LibraryLayoutOption
 import ua.acclorite.book_story.ui.settings.library.display.components.LibraryReadButtonOption
 import ua.acclorite.book_story.ui.settings.library.display.components.LibraryShowProgressOption
@@ -35,6 +36,10 @@ fun LazyListScope.LibraryDisplaySubcategory(
     ) {
         item {
             LibraryLayoutOption()
+        }
+
+        item {
+            LibraryGroupingOption()
         }
 
         item {

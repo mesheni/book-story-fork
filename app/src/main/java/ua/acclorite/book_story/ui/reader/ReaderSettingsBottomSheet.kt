@@ -31,6 +31,7 @@ import ua.acclorite.book_story.ui.common.components.modal_bottom_sheet.ModalBott
 import ua.acclorite.book_story.ui.settings.appearance.colors.ColorsSubcategory
 import ua.acclorite.book_story.ui.settings.reader.chapters.ChaptersSubcategory
 import ua.acclorite.book_story.ui.settings.reader.font.FontSubcategory
+import ua.acclorite.book_story.ui.settings.reader.gestures.TouchZonesSubcategory
 import ua.acclorite.book_story.ui.settings.reader.images.ImagesSubcategory
 import ua.acclorite.book_story.ui.settings.reader.misc.MiscSubcategory
 import ua.acclorite.book_story.ui.settings.reader.padding.PaddingSubcategory
@@ -98,6 +99,9 @@ fun ReaderSettingsBottomSheet(
                 0 -> {
                     LazyColumnWithScrollbar(Modifier.fillMaxSize()) {
                         ReadingModeSubcategory(
+                            titleColor = { MaterialTheme.colorScheme.onSurface }
+                        )
+                        TouchZonesSubcategory(
                             titleColor = { MaterialTheme.colorScheme.onSurface }
                         )
                         PaddingSubcategory(
