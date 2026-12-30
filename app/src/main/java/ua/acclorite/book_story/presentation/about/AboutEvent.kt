@@ -19,4 +19,14 @@ sealed class AboutEvent {
     data object OnNavigateToCredits : AboutEvent()
 
     data object OnNavigateBack : AboutEvent()
+
+    data object OnCheckUpdates : AboutEvent()
+
+    data object OnShowUpdateDialog : AboutEvent()
+
+    data object OnDismissUpdateDialog : AboutEvent()
+
+    data object OnDownloadUpdate : AboutEvent()
+
+    data object OnInstallUpdate : AboutEvent()
 }

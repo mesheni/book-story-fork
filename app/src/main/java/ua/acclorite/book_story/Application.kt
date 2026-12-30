@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import ua.acclorite.book_story.core.crash.CrashHandler
 import ua.acclorite.book_story.data.backup.BackupScheduler
 import ua.acclorite.book_story.data.settings.SettingsManager
+import ua.acclorite.book_story.data.update.UpdateManager
 import java.io.File
 import javax.inject.Inject
 import kotlin.concurrent.thread
@@ -38,6 +39,9 @@ class Application : Application() {
     @Inject
     lateinit var backupScheduler: BackupScheduler
 
+    @Inject
+    lateinit var updateManager: UpdateManager
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
@@ -45,8 +49,10 @@ class Application : Application() {
         Thread.setDefaultUncaughtExceptionHandler(CrashHandler(this))
         clearStaleCache(cacheDir)
         appScope.launch {
+            updateManager.clearStaleUpdateCache()
             settings.initialized.first { it }
             backupScheduler.sync()
+            updateManager.checkIfDue()
         }
     }
 

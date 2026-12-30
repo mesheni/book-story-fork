@@ -19,15 +19,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import ua.acclorite.book_story.presentation.about.AboutEvent
+import ua.acclorite.book_story.presentation.about.AboutState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutScaffold(
+    state: AboutState,
     scrollBehavior: TopAppBarScrollBehavior,
     listState: LazyListState,
     navigateToBrowserPage: (AboutEvent.OnNavigateToBrowserPage) -> Unit,
     navigateToLicenses: (AboutEvent.OnNavigateToLicenses) -> Unit,
     navigateToCredits: (AboutEvent.OnNavigateToCredits) -> Unit,
+    checkUpdates: (AboutEvent.OnCheckUpdates) -> Unit,
+    dismissUpdateDialog: (AboutEvent.OnDismissUpdateDialog) -> Unit,
+    downloadUpdate: (AboutEvent.OnDownloadUpdate) -> Unit,
+    installUpdate: (AboutEvent.OnInstallUpdate) -> Unit,
     navigateBack: (AboutEvent.OnNavigateBack) -> Unit
 ) {
     Scaffold(
@@ -44,11 +50,16 @@ fun AboutScaffold(
         }
     ) { paddingValues ->
         AboutLayout(
+            state = state,
             paddingValues = paddingValues,
             listState = listState,
             navigateToBrowserPage = navigateToBrowserPage,
             navigateToLicenses = navigateToLicenses,
-            navigateToCredits = navigateToCredits
+            navigateToCredits = navigateToCredits,
+            checkUpdates = checkUpdates,
+            dismissUpdateDialog = dismissUpdateDialog,
+            downloadUpdate = downloadUpdate,
+            installUpdate = installUpdate
         )
     }
 }

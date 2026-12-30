@@ -27,17 +27,42 @@ import androidx.compose.ui.unit.dp
 import ua.acclorite.book_story.BuildConfig
 import ua.acclorite.book_story.R
 import ua.acclorite.book_story.core.data.LinkData
+import ua.acclorite.book_story.data.update.UpdateStatus
 import ua.acclorite.book_story.presentation.about.AboutEvent
+import ua.acclorite.book_story.presentation.about.AboutState
 import ua.acclorite.book_story.ui.common.components.common.LazyColumnWithScrollbar
 
 @Composable
 fun AboutLayout(
+    state: AboutState,
     paddingValues: PaddingValues,
     listState: LazyListState,
     navigateToBrowserPage: (AboutEvent.OnNavigateToBrowserPage) -> Unit,
     navigateToLicenses: (AboutEvent.OnNavigateToLicenses) -> Unit,
-    navigateToCredits: (AboutEvent.OnNavigateToCredits) -> Unit
+    navigateToCredits: (AboutEvent.OnNavigateToCredits) -> Unit,
+    checkUpdates: (AboutEvent.OnCheckUpdates) -> Unit,
+    dismissUpdateDialog: (AboutEvent.OnDismissUpdateDialog) -> Unit,
+    downloadUpdate: (AboutEvent.OnDownloadUpdate) -> Unit,
+    installUpdate: (AboutEvent.OnInstallUpdate) -> Unit
 ) {
+    val availableUpdate = state.updateStatus as? UpdateStatus.Available
+    if (state.showUpdateDialog && availableUpdate != null) {
+        AboutUpdateDialog(
+            release = availableUpdate.release,
+            state = state,
+            onDownload = { downloadUpdate(AboutEvent.OnDownloadUpdate) },
+            onInstall = { installUpdate(AboutEvent.OnInstallUpdate) },
+            onOpenGitHub = {
+                navigateToBrowserPage(
+                    AboutEvent.OnNavigateToBrowserPage(
+                        availableUpdate.release.htmlUrl.ifBlank { LinkData.RELEASES }
+                    )
+                )
+            },
+            onDismiss = { dismissUpdateDialog(AboutEvent.OnDismissUpdateDialog) }
+        )
+    }
+
     LazyColumnWithScrollbar(
         Modifier
             .fillMaxSize()
@@ -82,6 +107,25 @@ fun AboutLayout(
                         page = LinkData.RELEASES
                     )
                 )
+            }
+        }
+
+        item {
+            val updateDescription = when (val status = state.updateStatus) {
+                UpdateStatus.Idle -> stringResource(R.string.update_check_idle)
+                UpdateStatus.Checking -> stringResource(R.string.update_checking)
+                UpdateStatus.UpToDate -> stringResource(R.string.update_up_to_date)
+                is UpdateStatus.Available -> stringResource(R.string.update_available, status.release.tag)
+                is UpdateStatus.Failed -> stringResource(R.string.update_check_failed)
+            }
+            AboutItem(
+                title = stringResource(id = R.string.update_check_title),
+                description = updateDescription,
+                isOnClickEnabled = state.updateStatus !is UpdateStatus.Checking
+            ) {
+                // Always re-check GitHub; when a new release is found AboutModel
+                // opens its dialog automatically.
+                checkUpdates(AboutEvent.OnCheckUpdates)
             }
         }
 

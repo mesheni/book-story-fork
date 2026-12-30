@@ -734,6 +734,29 @@
     <string name="continue_reading_widget_no_book">Откройте книгу, чтобы начать читать</string>
     <string name="continue_reading_widget_progress">Прочитано %1$d%%</string>
     <string name="continue_reading_widget_description">Продолжайте последнюю книгу с главного экрана</string>
+    <string name="update_check_title">Проверить обновления</string>
+    <string name="update_check_idle">Нажмите, чтобы проверить релизы на GitHub</string>
+    <string name="update_checking">Проверка обновлений…</string>
+    <string name="update_up_to_date">Установлена последняя версия</string>
+    <string name="update_available">Доступна версия %1$s</string>
+    <string name="update_check_failed">Не удалось проверить обновления</string>
+    <string name="update_dialog_title">Обновление %1$s</string>
+    <string name="update_current_version">Установленная версия: v%1$s</string>
+    <string name="update_notes_title">Что нового</string>
+    <string name="update_download_and_install">Скачать и установить</string>
+    <string name="update_downloading_label">Загрузка… %1$d%%</string>
+    <string name="update_install">Установить обновление</string>
+    <string name="update_retry">Повторить</string>
+    <string name="update_open_github">Открыть на GitHub</string>
+    <string name="update_error_download">Не удалось скачать обновление. Повторите попытку или откройте страницу релиза.</string>
+    <string name="update_error_hash">Скачанный файл не прошёл проверку целостности.</string>
+    <string name="update_error_package_mismatch">Этот APK относится к другой сборке приложения. Установка потребовала бы удалить приложение и потерять данные, поэтому обновление остановлено.</string>
+    <string name="update_error_version_not_newer">Скачанный APK не новее установленной версии.</string>
+    <string name="update_error_signer_mismatch">APK подписан другим ключом. Установка потребовала бы удалить приложение и потерять данные, поэтому обновление остановлено.</string>
+    <string name="update_error_invalid_apk">Скачанный файл не является корректным APK обновления.</string>
+    <string name="update_error_install">Не удалось открыть системный установщик.</string>
+    <string name="update_error_no_installer">Установщик пакетов не найден.</string>
+    <string name="update_error_settings">Не удалось открыть системные настройки.</string>
 </resources>
 
 

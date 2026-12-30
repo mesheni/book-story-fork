@@ -7,7 +7,7 @@
 package ua.acclorite.book_story.core.data
 
 object LinkData {
-    const val RELEASES = "https://www.github.com/Acclorite/book-story/releases/latest"
+    const val RELEASES = "https://github.com/mesheni/book-story-fork/releases/latest"
     const val ISSUES = "https://www.github.com/Acclorite/book-story/issues"
     const val CONTRIBUTORS = "https://github.com/Acclorite/book-story/graphs/contributors"
     const val TRANSLATION = "https://hosted.weblate.org/projects/book-story"

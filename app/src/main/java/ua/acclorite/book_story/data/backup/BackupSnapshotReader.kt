@@ -50,6 +50,9 @@ class BackupSnapshotReader @Inject constructor(
 
     companion object {
         val TABLES = listOf("BookEntity", "HistoryEntity", "CategoryEntity", "ColorPresetEntity", "ReadingSessionEntity", "NoteEntity", "BookmarkEntity")
-        val EXCLUDED_PREFERENCE_KEYS = setOf("backup_folder_uri")
+        val EXCLUDED_PREFERENCE_KEYS = setOf(
+            "backup_folder_uri",
+            "update_last_check_millis"
+        )
     }
 }

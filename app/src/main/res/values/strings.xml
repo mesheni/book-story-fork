@@ -727,4 +727,27 @@
     <string name="continue_reading_widget_no_book">Open a book to start reading</string>
     <string name="continue_reading_widget_progress">%1$d%% read</string>
     <string name="continue_reading_widget_description">Continue your latest book from the home screen</string>
+    <string name="update_check_title">Check for updates</string>
+    <string name="update_check_idle">Tap to check GitHub releases</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_up_to_date">You have the latest version</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_check_failed">Could not check for updates</string>
+    <string name="update_dialog_title">Update %1$s</string>
+    <string name="update_current_version">Installed version: v%1$s</string>
+    <string name="update_notes_title">What\'s new</string>
+    <string name="update_download_and_install">Download and install</string>
+    <string name="update_downloading_label">Downloading… %1$d%%</string>
+    <string name="update_install">Install update</string>
+    <string name="update_retry">Retry</string>
+    <string name="update_open_github">Open on GitHub</string>
+    <string name="update_error_download">Could not download the update. Try again or open the release page.</string>
+    <string name="update_error_hash">The downloaded file failed integrity verification.</string>
+    <string name="update_error_package_mismatch">This APK belongs to another app build. Installing it would require removing the app and losing data; the update was stopped.</string>
+    <string name="update_error_version_not_newer">The downloaded APK is not newer than the installed version.</string>
+    <string name="update_error_signer_mismatch">The APK is signed with a different key. Installing it would require removing the app and losing data; the update was stopped.</string>
+    <string name="update_error_invalid_apk">The downloaded file is not a valid update APK.</string>
+    <string name="update_error_install">Could not open the system installer.</string>
+    <string name="update_error_no_installer">No package installer found.</string>
+    <string name="update_error_settings">Could not open system settings.</string>
 </resources>
