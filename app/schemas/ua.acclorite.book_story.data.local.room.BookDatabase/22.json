@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 22,
-    "identityHash": "04f9f1076fad39a0cbcfce0b35776cd5",
+    "identityHash": "479ed494a872d4ab07f82d88b2a923b1",
     "entities": [
       {
         "tableName": "BookEntity",
@@ -111,18 +111,7 @@
           "columnNames": [
             "id"
           ]
-        },
-        "indices": [
-          {
-            "name": "index_BookEntity_contentHash",
-            "unique": false,
-            "columnNames": [
-              "contentHash"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_BookEntity_contentHash` ON `${TABLE_NAME}` (`contentHash`)"
-          }
-        ]
+        }
       },
       {
         "tableName": "HistoryEntity",
@@ -522,7 +511,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '04f9f1076fad39a0cbcfce0b35776cd5')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '479ed494a872d4ab07f82d88b2a923b1')"
     ]
   }
 }

@@ -78,7 +78,9 @@ class AutoBackupRunner @Inject constructor(
             }
 
             stage = BackupErrors.WRITE_FAILED
-            val entries = folders.list(config.folderUri).associateBy { it.name }
+            val entries = folders.list(config.folderUri)
+                .filterNot { it.isDirectory }
+                .associateBy { it.name }
             // The new archive is verified and accepted. Cleanup failures below
             // must not delete it; they are still reported as a failure.
             createdDocumentId = null

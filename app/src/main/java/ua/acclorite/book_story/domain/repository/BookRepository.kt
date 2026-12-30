@@ -20,9 +20,9 @@ interface BookRepository {
         bookId: Int
     ): Result<Book>
 
-    suspend fun getBookBySourceUri(
+    suspend fun getBooksBySourceUri(
         sourceUri: String
-    ): Result<Book>
+    ): Result<List<Book>>
 
     suspend fun getBookByContentHash(
         contentHash: String

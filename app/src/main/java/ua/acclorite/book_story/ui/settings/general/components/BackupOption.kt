@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,7 +40,7 @@ fun BackupOption() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    var includeBooks by remember { mutableStateOf(false) }
+    var includeBooks by rememberSaveable { mutableStateOf(false) }
     var pending by remember { mutableStateOf<BackupModel.PreparedBackup?>(null) }
 
     fun restorePrepared(prepared: BackupModel.PreparedBackup) {
@@ -71,14 +72,14 @@ fun BackupOption() {
         }
     }
     val preRestoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        val prepared = model.takePreparedForRestoreSave()
+        val pendingRestore = model.takePreparedForRestoreSave()
         if (uri == null) {
             model.clearPreparedForRestoreSave()
             model.discard()
             return@rememberLauncherForActivityResult
         }
         pending = null
-        if (prepared == null) {
+        if (pendingRestore == null) {
             model.discard()
             Toast.makeText(context, R.string.backup_import_error, Toast.LENGTH_LONG).show()
             return@rememberLauncherForActivityResult
@@ -86,7 +87,7 @@ fun BackupOption() {
         scope.launch {
             busy = true
             try {
-                model.export(uri, includeBooks)
+                model.export(uri, pendingRestore.includeBooks)
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 model.discard()
@@ -95,7 +96,7 @@ fun BackupOption() {
                 return@launch
             }
             try {
-                model.restore(prepared)
+                model.restore(pendingRestore.prepared)
                 settingsModel.refreshAfterRestore()
                 Toast.makeText(context, R.string.backup_import_success, Toast.LENGTH_LONG).show()
             } catch (error: Exception) {
@@ -139,7 +140,7 @@ fun BackupOption() {
                 Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                     TextButton(enabled = !busy, onClick = {
                         pending = null
-                        model.rememberPreparedForRestoreSave(prepared)
+                        model.rememberPreparedForRestoreSave(prepared, includeBooks)
                         preRestoreLauncher.launch("bookstory-backup-current.zip")
                     }) { Text(stringResource(R.string.backup_save_current_and_restore)) }
                     TextButton(enabled = !busy, onClick = { restorePrepared(prepared) }) {

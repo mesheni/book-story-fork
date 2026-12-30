@@ -52,12 +52,17 @@ class AutoBackupRunnerTest {
         var deleteError: Exception? = null
         var cancelOnRead = false
         val files = linkedMapOf<String, Pair<String, ByteArray>>()
+        val directories = mutableListOf<Pair<String, String>>()
         val deleted = mutableListOf<String>()
         var folderCalls = 0
         private var nextId = 1
 
         fun addExisting(name: String, bytes: ByteArray = "old-archive".toByteArray()) {
             files["old-${nextId++}"] = name to bytes
+        }
+
+        fun addDirectory(name: String) {
+            directories.add("dir-${nextId++}" to name)
         }
 
         private fun requireRawDocumentId(documentId: String) {
@@ -71,9 +76,13 @@ class AutoBackupRunnerTest {
 
         override suspend fun list(folderUri: String): List<BackupFolderEntry> {
             folderCalls++
-            return files.map { (id, value) ->
+            val fileEntries = files.map { (id, value) ->
                 BackupFolderEntry(documentId = id, name = value.first, size = value.second.size.toLong())
             }
+            val directoryEntries = directories.map { (id, name) ->
+                BackupFolderEntry(documentId = id, name = name, size = 0L, isDirectory = true)
+            }
+            return fileEntries + directoryEntries
         }
 
         override suspend fun write(
@@ -321,6 +330,30 @@ class AutoBackupRunnerTest {
         assertEquals(AutoBackupOutcome.Failure(BackupErrors.WRITE_FAILED), outcome)
         assertEquals(listOf(BackupErrors.WRITE_FAILED), status.failures)
         assertTrue(folder.names().contains("bookstory-backup-20270115-080000.zip"))
+    }
+
+    @Test
+    fun directoriesWithArchiveNamesAreNeverDeletedByRetention(): Unit = runBlocking {
+        val folder = FakeFolderStore().apply {
+            addExisting("bookstory-backup-20261224-030000.zip")
+            addExisting("bookstory-backup-20261225-030000.zip")
+            addDirectory("bookstory-backup-20261223-030000.zip")
+        }
+        val status = FakeStatus()
+
+        val outcome = runner(folder = folder, status = status)
+            .run(config.copy(keepCount = 2), now, ZoneOffset.UTC)
+
+        assertEquals(AutoBackupOutcome.Success("bookstory-backup-20270115-080000.zip"), outcome)
+        assertTrue(folder.deleted.none { it.startsWith("dir-") })
+        assertTrue(folder.directories.any { it.second == "bookstory-backup-20261223-030000.zip" })
+        assertEquals(
+            setOf(
+                "bookstory-backup-20270115-080000.zip",
+                "bookstory-backup-20261225-030000.zip"
+            ),
+            folder.names()
+        )
     }
 
     @Test

@@ -6,16 +6,24 @@
 
 package ua.acclorite.book_story.data.local.room
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.sql.DriverManager
+import java.sql.Statement
 
 /**
- * Runs the real 21 -> 22 migration SQL against a SQLite database created with
- * the exported v21 BookEntity schema.
+ * Runs the real migration SQL against SQLite databases matching the exported
+ * v21/v22 BookEntity schemas.
  */
 class BookMigrationTest {
 
@@ -38,8 +46,89 @@ class BookMigrationTest {
         )
     """.trimIndent()
 
+    /** Exact BookEntity schema exported by the first 1.9 builds (version 22, no index). */
+    private val createV22BookEntity = """
+        CREATE TABLE BookEntity (
+            `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            `title` TEXT NOT NULL,
+            `author` TEXT NOT NULL,
+            `description` TEXT,
+            `filePath` TEXT NOT NULL,
+            `scrollIndex` INTEGER NOT NULL,
+            `scrollOffset` INTEGER NOT NULL,
+            `progress` REAL NOT NULL,
+            `image` TEXT,
+            `categories` TEXT NOT NULL DEFAULT '[]',
+            `sourceUri` TEXT DEFAULT NULL,
+            `pdfOpenMode` TEXT DEFAULT NULL,
+            `pdfPage` INTEGER NOT NULL DEFAULT 0,
+            `pdfProgress` REAL NOT NULL DEFAULT 0.0,
+            `contentHash` TEXT DEFAULT NULL,
+            `archiveEntry` TEXT DEFAULT NULL
+        )
+    """.trimIndent()
+
+    private val createV22NoteEntity = """
+        CREATE TABLE NoteEntity (
+            `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            `bookId` INTEGER NOT NULL,
+            `selectedText` TEXT NOT NULL,
+            `note` TEXT NOT NULL,
+            `color` INTEGER NOT NULL,
+            `chapterIndex` INTEGER,
+            `segmentsJson` TEXT,
+            `pageIndex` INTEGER,
+            `rectsJson` TEXT,
+            `createdAt` INTEGER NOT NULL
+        )
+    """.trimIndent()
+
+    private fun schemaJson(version: Int): JsonObject {
+        val relative = "schemas/ua.acclorite.book_story.data.local.room.BookDatabase/$version.json"
+        val file = listOf(File(relative), File("app/$relative")).firstOrNull { it.isFile }
+            ?: error("Missing exported Room schema: $relative")
+        return Json.parseToJsonElement(file.readText()).jsonObject
+            .getValue("database").jsonObject
+    }
+
+    private fun bookEntityIndexNames(schema: JsonObject): List<String> {
+        val bookEntity = schema.getValue("entities").jsonArray
+            .map { it.jsonObject }
+            .first { it.getValue("tableName").jsonPrimitive.content == "BookEntity" }
+        return bookEntity["indices"]?.jsonArray
+            ?.map { it.jsonObject.getValue("name").jsonPrimitive.content }
+            .orEmpty()
+    }
+
     @Test
-    fun migration21To22AddsNullableColumnsAndPreservesExistingRows() {
+    fun exportedSchemasAndRegisteredMigrationsPreserveVersion22Compatibility() {
+        val v22 = schemaJson(22)
+        assertEquals(22, v22.getValue("version").jsonPrimitive.int)
+        // The identity hash must stay exactly the one shipped by earlier 1.9 builds.
+        assertEquals("479ed494a872d4ab07f82d88b2a923b1", v22.getValue("identityHash").jsonPrimitive.content)
+        assertFalse("index_BookEntity_contentHash" in bookEntityIndexNames(v22))
+
+        val v23 = schemaJson(23)
+        assertEquals(23, v23.getValue("version").jsonPrimitive.int)
+        assertTrue("index_BookEntity_contentHash" in bookEntityIndexNames(v23))
+
+        val migrations = DatabaseHelper.MANUAL_MIGRATIONS
+        assertTrue(migrations.any { it.startVersion == 21 && it.endVersion == 22 })
+        assertTrue(migrations.any { it.startVersion == 22 && it.endVersion == 23 })
+    }
+
+    private fun hasIndex(statement: Statement, table: String, indexName: String): Boolean {
+        statement.executeQuery("PRAGMA index_list('$table')").use { cursor ->
+            val nameIndex = cursor.findColumn("name")
+            while (cursor.next()) {
+                if (cursor.getString(nameIndex) == indexName) return true
+            }
+        }
+        return false
+    }
+
+    @Test
+    fun migration21To22AddsNullableColumnsWithoutChangingSchema22Indexes() {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
             connection.createStatement().use { statement ->
                 statement.execute(createV21BookEntity)
@@ -81,12 +170,109 @@ class BookMigrationTest {
                     assertEquals("book.fb2", cursor.getString("archiveEntry"))
                 }
 
-                val indexes = mutableSetOf<String>()
-                statement.executeQuery("PRAGMA index_list('BookEntity')").use { cursor ->
-                    val nameIndex = cursor.findColumn("name")
-                    while (cursor.next()) indexes.add(cursor.getString(nameIndex))
+                // Schema 22 must stay byte-for-byte compatible with earlier 1.9 builds;
+                // the index belongs to migration 22 -> 23 only.
+                assertFalse(
+                    "index_BookEntity_contentHash must not be created by migration 21 -> 22",
+                    hasIndex(statement, "BookEntity", "index_BookEntity_contentHash")
+                )
+            }
+        }
+    }
+
+    @Test
+    fun migration22To23AddsIndexAndPreservesBookPositionAndNotes() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute(createV22BookEntity)
+                statement.execute(createV22NoteEntity)
+                statement.execute(
+                    """
+                    INSERT INTO BookEntity
+                        (id, title, author, filePath, scrollIndex, scrollOffset, progress,
+                         categories, contentHash, archiveEntry)
+                    VALUES
+                        (1, 'Преступление и наказание', 'Достоевский', '/books/crime.fb2.zip',
+                         7, 42, 0.63, '[]', 'abc', 'crime.fb2')
+                    """.trimIndent()
+                )
+                statement.execute(
+                    """
+                    INSERT INTO NoteEntity
+                        (bookId, selectedText, note, color, chapterIndex, createdAt)
+                    VALUES
+                        (1, 'Раскольников', 'Важная заметка', 1, 2, 1000)
+                    """.trimIndent()
+                )
+            }
+
+            DatabaseHelper.applyMigration22To23 { sql ->
+                connection.createStatement().use { it.execute(sql) }
+            }
+
+            connection.createStatement().use { statement ->
+                assertTrue(
+                    hasIndex(statement, "BookEntity", "index_BookEntity_contentHash")
+                )
+                statement.executeQuery(
+                    """
+                    SELECT b.title, b.scrollIndex, b.scrollOffset, b.progress,
+                           b.contentHash, b.archiveEntry, n.note
+                    FROM BookEntity b
+                    JOIN NoteEntity n ON n.bookId = b.id
+                    WHERE b.id = 1
+                    """.trimIndent()
+                ).use { cursor ->
+                    assertTrue(cursor.next())
+                    assertEquals("Преступление и наказание", cursor.getString("title"))
+                    assertEquals(7, cursor.getInt("scrollIndex"))
+                    assertEquals(42, cursor.getInt("scrollOffset"))
+                    assertEquals(0.63, cursor.getDouble("progress"), 0.0001)
+                    assertEquals("abc", cursor.getString("contentHash"))
+                    assertEquals("crime.fb2", cursor.getString("archiveEntry"))
+                    assertEquals("Важная заметка", cursor.getString("note"))
+                    assertFalse(cursor.next())
                 }
-                assertTrue("Missing contentHash index: $indexes", "index_BookEntity_contentHash" in indexes)
+            }
+        }
+    }
+
+    @Test
+    fun upgradingFrom21RunsBothStepsAndCreatesIndex() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute(createV21BookEntity)
+                statement.execute(
+                    """
+                    INSERT INTO BookEntity
+                        (title, author, filePath, scrollIndex, scrollOffset, progress, categories)
+                    VALUES
+                        ('Идиот', 'Достоевский', '/books/idiot.epub', 2, 5, 0.1, '[]')
+                    """.trimIndent()
+                )
+            }
+
+            DatabaseHelper.applyMigration21To22 { sql ->
+                connection.createStatement().use { it.execute(sql) }
+            }
+            DatabaseHelper.applyMigration22To23 { sql ->
+                connection.createStatement().use { it.execute(sql) }
+            }
+
+            connection.createStatement().use { statement ->
+                assertTrue(
+                    hasIndex(statement, "BookEntity", "index_BookEntity_contentHash")
+                )
+                statement.executeQuery(
+                    "SELECT title, progress, contentHash, archiveEntry FROM BookEntity WHERE id = 1"
+                ).use { cursor ->
+                    assertTrue(cursor.next())
+                    assertEquals("Идиот", cursor.getString("title"))
+                    assertEquals(0.1, cursor.getDouble("progress"), 0.0001)
+                    assertNull(cursor.getString("contentHash"))
+                    assertNull(cursor.getString("archiveEntry"))
+                    assertFalse(cursor.next())
+                }
             }
         }
     }

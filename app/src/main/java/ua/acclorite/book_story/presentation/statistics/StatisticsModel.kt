@@ -12,9 +12,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -26,7 +24,6 @@ import ua.acclorite.book_story.domain.use_case.statistics.GetActivityCalendarUse
 import ua.acclorite.book_story.domain.use_case.statistics.GetStatisticsSummaryUseCase
 import java.io.File
 import java.time.LocalDate
-import java.time.YearMonth
 import javax.inject.Inject
 
 @HiltViewModel
@@ -39,7 +36,11 @@ class StatisticsModel @Inject constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(StatisticsState())
     val state = _state.asStateFlow()
-    private var calendarJob: Job? = null
+    private val calendar = StatisticsCalendarController(
+        state = _state,
+        getActivityCalendar = getActivityCalendar,
+        scope = viewModelScope
+    )
 
     init {
         refresh()
@@ -53,69 +54,15 @@ class StatisticsModel @Inject constructor(
             }.onFailure {
                 _state.update { it.copy(isLoading = false) }
             }
-            launchCalendarLoad(selectFirstDay = false)
+            calendar.launchMonthLoad(selectFirstDay = false)
         }
     }
 
-    fun previousMonth() = changeMonth(-1)
+    fun previousMonth() = calendar.changeMonth(-1)
 
-    fun nextMonth() = changeMonth(1)
+    fun nextMonth() = calendar.changeMonth(1)
 
-    private fun changeMonth(delta: Long) {
-        val target = _state.value.calendarMonth.plusMonths(delta)
-        _state.update { it.copy(calendarMonth = target) }
-        launchCalendarLoad(selectFirstDay = true)
-    }
-
-    fun selectDay(date: LocalDate) {
-        _state.update { it.copy(selectedDay = date) }
-        calendarJob?.cancel()
-        calendarJob = viewModelScope.launch {
-            val details = runCalendarCall { getActivityCalendar.day(date) }.getOrNull()
-            _state.update {
-                if (it.selectedDay == date) it.copy(selectedDayDetails = details) else it
-            }
-        }
-    }
-
-    private fun launchCalendarLoad(selectFirstDay: Boolean) {
-        calendarJob?.cancel()
-        calendarJob = viewModelScope.launch { loadCalendar(selectFirstDay) }
-    }
-
-    /** Cancellation must propagate (never be swallowed into an empty result). */
-    private suspend fun <T> runCalendarCall(block: suspend () -> T): Result<T> {
-        return try {
-            Result.success(block())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            Result.failure(e)
-        }
-    }
-
-    private suspend fun loadCalendar(selectFirstDay: Boolean = false) {
-        val month = _state.value.calendarMonth
-        val days = runCalendarCall { getActivityCalendar.month(month) }.getOrDefault(emptyList())
-        if (_state.value.calendarMonth != month) return
-        val currentSelected = _state.value.selectedDay
-        val today = LocalDate.now()
-        val selected = when {
-            !selectFirstDay && currentSelected != null && YearMonth.from(currentSelected) == month -> currentSelected
-            !selectFirstDay && YearMonth.from(today) == month -> today
-            else -> month.atDay(1)
-        }
-        val details = runCalendarCall { getActivityCalendar.day(selected) }.getOrNull()
-        if (_state.value.calendarMonth != month) return
-        _state.update { current ->
-            if (current.calendarMonth != month) current
-            else current.copy(
-                calendarDays = days,
-                selectedDay = selected,
-                selectedDayDetails = details
-            )
-        }
-    }
+    fun selectDay(date: LocalDate) = calendar.selectDay(date)
 
     fun requestClear() {
         _state.update { it.copy(showClearDialog = true) }

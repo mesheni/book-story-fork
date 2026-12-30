@@ -38,7 +38,8 @@ interface BackupArchiveSnapshotValidator {
 data class BackupFolderEntry(
     val documentId: String,
     val name: String,
-    val size: Long
+    val size: Long,
+    val isDirectory: Boolean = false
 )
 
 interface BackupFolderStore {

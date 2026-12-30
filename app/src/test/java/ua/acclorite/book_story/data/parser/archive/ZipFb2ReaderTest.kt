@@ -124,6 +124,104 @@ class ZipFb2ReaderTest {
     }
 
     @Test
+    fun streamingEntryReadStopsAtBudgetInsteadOfConsumingWholeEntry() {
+        val payload = ByteArray(64 * 1024) { 'a'.code.toByte() }
+        val crc = CRC32().also { it.update(payload) }.value
+        var bytesRead = 0
+        val counting = object : java.io.InputStream() {
+            private var position = 0
+            override fun read(): Int {
+                if (position >= payload.size) return -1
+                bytesRead++
+                return payload[position++].toInt() and 0xFF
+            }
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (position >= payload.size) return -1
+                val count = minOf(length, payload.size - position)
+                System.arraycopy(payload, position, buffer, offset, count)
+                position += count
+                bytesRead += count
+                return count
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            readFb2EntryBytes(counting, crc, maxBytes = 1024)
+        }
+        // Only the current 8 KiB buffer chunk may be read before the budget check fails.
+        assertTrue("Read $bytesRead bytes despite 1024 byte budget", bytesRead <= 8192)
+        assertTrue("Entry was fully consumed", bytesRead < payload.size)
+    }
+
+    @Test
+    fun rejectsArchiveWhenRemainingTotalBudgetCannotFitNextEntry() {
+        val first = fb2("First").toByteArray()
+        val second = fb2("Second").toByteArray()
+        val file = zipFile(listOf("first.fb2" to first, "second.fb2" to second))
+
+        // Exact total budget still succeeds.
+        val exact = ZipFb2Reader.readFb2Entries(
+            archive = file,
+            maxEntries = 10,
+            maxEntryBytes = 1024 * 1024,
+            maxTotalBytes = (first.size + second.size).toLong()
+        )
+        assertEquals(listOf("first.fb2", "second.fb2"), exact.map { it.name })
+
+        // One byte short: the second entry cannot fit in the remaining budget.
+        assertThrows(IllegalArgumentException::class.java) {
+            ZipFb2Reader.readFb2Entries(
+                archive = file,
+                maxEntries = 10,
+                maxEntryBytes = 1024 * 1024,
+                maxTotalBytes = (first.size + second.size - 1).toLong()
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ZipFb2Reader.readFb2Entries(
+                archive = file,
+                maxEntries = 10,
+                maxEntryBytes = 1024 * 1024,
+                maxTotalBytes = first.size.toLong() + second.size / 2L
+            )
+        }
+    }
+
+    @Test
+    fun remainingTotalBudgetBoundsStreamingReadOfEntryWithUnknownSize() {
+        val payload = ByteArray(64 * 1024) { 'b'.code.toByte() }
+        val crc = CRC32().also { it.update(payload) }.value
+        var bytesRead = 0
+        val counting = object : java.io.InputStream() {
+            private var position = 0
+            override fun read(): Int {
+                if (position >= payload.size) return -1
+                bytesRead++
+                return payload[position++].toInt() and 0xFF
+            }
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (position >= payload.size) return -1
+                val count = minOf(length, payload.size - position)
+                System.arraycopy(payload, position, buffer, offset, count)
+                position += count
+                bytesRead += count
+                return count
+            }
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            readFb2EntryWithinBudget(
+                name = "unknown.fb2",
+                declaredSize = -1L,
+                expectedCrc = crc,
+                maxEntryBytes = 1024 * 1024,
+                remainingTotalBytes = 1024L
+            ) { counting }
+        }
+        assertTrue("Read $bytesRead bytes despite 1024 byte remaining budget", bytesRead <= 8192)
+        assertTrue("Entry was fully consumed", bytesRead < payload.size)
+    }
+
+    @Test
     fun rejectsArchiveWithoutFb2EntriesOrWithEmptyEntry() {
         val noBooks = zipFile(listOf("readme.txt" to "hello".toByteArray()))
         assertThrows(IllegalArgumentException::class.java) { ZipFb2Reader.readFb2Entries(noBooks) }

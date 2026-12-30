@@ -53,6 +53,24 @@ class StoragePolicyTest {
     }
 
     @Test
+    fun activeImportsAreNeverRemovable() {
+        val dir = temp.newFolder("external-pdfs")
+        val accessible = File(dir, "a.pdf").apply { writeBytes(ByteArray(100)) }
+        val activeWithSource = File(dir, "pending.fb2.zip").apply { writeBytes(ByteArray(40)) }
+        val activeOrphan = File(dir, "pending-orphan.fb2.zip").apply { writeBytes(ByteArray(20)) }
+        val entries = listOf(
+            BookCopyEntry(accessible, "content://provider/accessible"),
+            BookCopyEntry(
+                activeWithSource,
+                sourceUri = "content://provider/accessible",
+                activeImport = true
+            ),
+            BookCopyEntry(activeOrphan, sourceUri = null, activeImport = true)
+        )
+        assertEquals(100L, removableBookCopyBytes(entries) { source -> source.endsWith("accessible") })
+    }
+
+    @Test
     fun onlyDurableSourceAccessMakesBookCopiesRemovable() {
         assertTrue(
             isDurableSourceAccessible(
@@ -90,6 +108,14 @@ class StoragePolicyTest {
         assertEquals(150L, cacheUsageBytes(100L, 50L))
         assertEquals(100L, cacheUsageBytes(100L, -5L))
         assertEquals(0L, cacheUsageBytes(-1L, -1L))
+    }
+
+    @Test
+    fun userDataDoesNotDoubleCountPdfTextCache() {
+        // DB file 1000 B holds 300 B of regenerable PDF text plus user data.
+        assertEquals(800L, userDataUsageBytes(databaseBytes = 1000L, pdfTextCacheBytes = 300L, otherUserDataBytes = 100L))
+        assertEquals(0L, userDataUsageBytes(databaseBytes = 100L, pdfTextCacheBytes = 500L, otherUserDataBytes = 0L))
+        assertEquals(0L, userDataUsageBytes(databaseBytes = -1L, pdfTextCacheBytes = -2L, otherUserDataBytes = -3L))
     }
 
     @Test

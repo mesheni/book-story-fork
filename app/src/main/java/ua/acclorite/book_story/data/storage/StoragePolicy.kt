@@ -13,7 +13,9 @@ data class BookCopyEntry(
     val file: File,
     val sourceUri: String?,
     /** True for app snapshot files that no library book references (safe to remove). */
-    val orphanSnapshot: Boolean = false
+    val orphanSnapshot: Boolean = false,
+    /** True while an external import still needs this file before it reaches the DB. */
+    val activeImport: Boolean = false
 )
 
 data class StorageUsage(
@@ -32,14 +34,28 @@ fun directoryBytes(directory: File): Long {
  * Only app-made book copies whose original source is still reachable may be
  * removed. Restored books and copies without an accessible source are kept.
  */
+fun isBookCopyRemovable(
+    sourceUri: String?,
+    orphanSnapshot: Boolean,
+    activeImport: Boolean,
+    canRestoreSource: (String) -> Boolean
+): Boolean =
+    !activeImport &&
+            ((sourceUri != null && canRestoreSource(sourceUri)) ||
+                    (sourceUri == null && orphanSnapshot))
+
 fun removableBookCopyBytes(
     entries: List<BookCopyEntry>,
     canRestoreSource: (String) -> Boolean
 ): Long {
     return entries
         .filter { entry ->
-            (entry.sourceUri != null && canRestoreSource(entry.sourceUri)) ||
-                    (entry.sourceUri == null && entry.orphanSnapshot)
+            isBookCopyRemovable(
+                sourceUri = entry.sourceUri,
+                orphanSnapshot = entry.orphanSnapshot,
+                activeImport = entry.activeImport,
+                canRestoreSource = canRestoreSource
+            )
         }
         .sumOf { it.file.length() }
 }
@@ -60,6 +76,21 @@ fun isDurableSourceAccessible(
 
 fun cacheUsageBytes(diskCacheBytes: Long, pdfTextCacheBytes: Long): Long =
     diskCacheBytes.coerceAtLeast(0L) + pdfTextCacheBytes.coerceAtLeast(0L)
+
+/**
+ * User data shares the database file with the regenerable PDF text cache.
+ * Subtract that cache from the database footprint so the cache is shown once
+ * (in the cache category) instead of being counted again as user data.
+ */
+fun userDataUsageBytes(
+    databaseBytes: Long,
+    pdfTextCacheBytes: Long,
+    otherUserDataBytes: Long
+): Long {
+    val userDatabaseBytes = (databaseBytes.coerceAtLeast(0L) - pdfTextCacheBytes.coerceAtLeast(0L))
+        .coerceAtLeast(0L)
+    return userDatabaseBytes + otherUserDataBytes.coerceAtLeast(0L)
+}
 
 fun formatStorageSize(bytes: Long): String {
     val safe = bytes.coerceAtLeast(0L)

@@ -58,6 +58,28 @@ class BookSearchMatcherTest {
     }
 
     @Test
+    fun preservesMeaningfulSymbolsInTitleQueries() {
+        val titles = listOf("C++ Primer", "C# in Depth", "Crime", "100% Kotlin", "100 Recipes")
+        for ((query, expected) in listOf("«C++»," to "C++ Primer", "C#" to "C# in Depth", "100%" to "100% Kotlin")) {
+            assertEquals(query, listOf(expected), titles.filter { matchesBookSearch(query, it, null) })
+        }
+    }
+
+    @Test
+    fun queryWithMeaningfulSymbolsDoesNotCollapseToPrefix() {
+        val cpp = "C++ Primer"
+        val csharp = "C# in Depth"
+        val percent = "100% Kotlin"
+        val recipes = "100 Recipes"
+        assertTrue(matchesBookSearch("C++", cpp, null))
+        assertFalse(matchesBookSearch("C++", csharp, null))
+        assertTrue(matchesBookSearch("C#", csharp, null))
+        assertFalse(matchesBookSearch("C#", cpp, null))
+        assertTrue(matchesBookSearch("100%", percent, null))
+        assertFalse(matchesBookSearch("100%", recipes, null))
+    }
+
+    @Test
     fun ignoresSurroundingPunctuationInQueryTokens() {
         assertTrue(matchesBookSearch("достоевский,", crimeTitle, crimeAuthor))
         assertTrue(matchesBookSearch("«Преступление»", crimeTitle, crimeAuthor))

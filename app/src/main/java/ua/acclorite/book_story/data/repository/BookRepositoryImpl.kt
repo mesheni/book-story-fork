@@ -6,6 +6,7 @@
 
 package ua.acclorite.book_story.data.repository
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ua.acclorite.book_story.core.CoverImage
@@ -52,14 +53,18 @@ class BookRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getBookBySourceUri(sourceUri: String): Result<Book> = runCatching {
-        withContext(Dispatchers.IO) {
-            database.bookDao.findBookBySourceUri(sourceUri).let {
-                if (it == null) throw NoSuchElementException("Couldn't get book by source URI.")
-                else bookMapper.toBook(it)
-            }
+    override suspend fun getBooksBySourceUri(sourceUri: String): Result<List<Book>> =
+        try {
+            Result.success(
+                withContext(Dispatchers.IO) {
+                    database.bookDao.findBooksBySourceUri(sourceUri).map(bookMapper::toBook)
+                }
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Result.failure(e)
         }
-    }
 
     override suspend fun getBookByContentHash(contentHash: String): Result<Book> = runCatching {
         withContext(Dispatchers.IO) {
@@ -116,7 +121,11 @@ class BookRepositoryImpl @Inject constructor(
             }
             book.sourceUri?.let { sourceUri ->
                 snapshots.withLock {
-                    if (database.bookDao.countBooksBySourceUri(sourceUri) == 0) snapshots.delete(sourceUri)
+                    if (database.bookDao.countBooksBySourceUri(sourceUri) == 0 &&
+                        !snapshots.isImportActive(sourceUri)
+                    ) {
+                        snapshots.delete(sourceUri)
+                    }
                 }
             }
         }

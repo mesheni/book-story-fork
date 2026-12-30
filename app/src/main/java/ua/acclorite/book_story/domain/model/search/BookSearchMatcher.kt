@@ -34,6 +34,23 @@ fun normalizeSearchText(value: String): String {
     return result.toString()
 }
 
+private val TRIMMABLE_PUNCTUATION_CATEGORIES = setOf(
+    CharCategory.DASH_PUNCTUATION,
+    CharCategory.START_PUNCTUATION,
+    CharCategory.END_PUNCTUATION,
+    CharCategory.CONNECTOR_PUNCTUATION,
+    CharCategory.OTHER_PUNCTUATION,
+    CharCategory.INITIAL_QUOTE_PUNCTUATION,
+    CharCategory.FINAL_QUOTE_PUNCTUATION
+)
+
+// Characters that are technically punctuation/symbols but change the meaning of
+// a term when stripped from its edge: C++, C#, 100%, A&B, @user, file_name...
+private val MEANINGFUL_EDGE_SYMBOLS = setOf('+', '#', '%', '&', '@', '_', '*')
+
+private fun Char.isEdgePunctuation(): Boolean =
+    category in TRIMMABLE_PUNCTUATION_CATEGORIES && this !in MEANINGFUL_EDGE_SYMBOLS
+
 /**
  * Matches a search [query] against a book's [title] and [author] the same way:
  * both sides are normalized with [normalizeSearchText], query tokens are
@@ -53,9 +70,10 @@ fun matchesBookSearch(query: String, title: String, author: String?): Boolean {
     }
     if (haystack.isEmpty()) return false
     return normalizedQuery.split(' ').all { rawToken ->
-        // Ignore surrounding punctuation in user queries ("достоевский,"),
-        // but keep pure-symbol tokens ("%", "_") literal.
-        val token = rawToken.trim { !it.isLetterOrDigit() }.ifEmpty { rawToken }
+        // Ignore surrounding punctuation in user queries ("достоевский,") while
+        // keeping meaningful trailing symbols ("C++", "C#", "100%") intact.
+        // Pure-symbol tokens ("—") fall back to their literal form.
+        val token = rawToken.trim { char -> char.isEdgePunctuation() }.ifEmpty { rawToken }
         haystack.contains(token)
     }
 }

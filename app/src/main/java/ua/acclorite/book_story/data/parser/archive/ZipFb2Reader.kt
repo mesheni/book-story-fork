@@ -55,7 +55,15 @@ internal fun readFb2EntryBytes(
  * contains no FB2 files, so callers never import a partial archive.
  */
 object ZipFb2Reader {
-    fun readFb2Entries(archive: File): List<Fb2ArchiveEntry> {
+    fun readFb2Entries(archive: File): List<Fb2ArchiveEntry> =
+        readFb2Entries(archive, MAX_ENTRIES, MAX_ENTRY_BYTES, MAX_TOTAL_BYTES)
+
+    internal fun readFb2Entries(
+        archive: File,
+        maxEntries: Int,
+        maxEntryBytes: Long,
+        maxTotalBytes: Long
+    ): List<Fb2ArchiveEntry> {
         val entries = mutableListOf<Fb2ArchiveEntry>()
         var totalBytes = 0L
         var entryCount = 0
@@ -64,18 +72,24 @@ object ZipFb2Reader {
             while (zipEntries.hasMoreElements()) {
                 val entry = zipEntries.nextElement()
                 entryCount++
-                require(entryCount <= MAX_ENTRIES) { "Archive has too many entries" }
+                require(entryCount <= maxEntries) { "Archive has too many entries" }
                 val name = entry.name
                 require(isSafeName(name)) { "Unsafe archive entry: $name" }
                 if (entry.isDirectory || !name.endsWith(".fb2", ignoreCase = true)) continue
 
-                require(entry.size <= MAX_ENTRY_BYTES) { "Archive entry is too large: $name" }
-                val bytes = zip.getInputStream(entry).use { input ->
-                    readFb2EntryBytes(input, expectedCrc = entry.crc, maxBytes = MAX_ENTRY_BYTES)
-                }
+                // Account for the remaining archive budget while reading this
+                // entry, so a nearly exhausted budget never allocates a full
+                // 64 MiB entry and only fails afterwards.
+                val bytes = readFb2EntryWithinBudget(
+                    name = name,
+                    declaredSize = entry.size,
+                    expectedCrc = entry.crc,
+                    maxEntryBytes = maxEntryBytes,
+                    remainingTotalBytes = maxTotalBytes - totalBytes
+                ) { zip.getInputStream(entry) }
                 require(bytes.isNotEmpty()) { "Empty FB2 entry: $name" }
                 totalBytes += bytes.size
-                require(totalBytes <= MAX_TOTAL_BYTES) { "Archive is too large" }
+                require(totalBytes <= maxTotalBytes) { "Archive is too large" }
                 entries.add(Fb2ArchiveEntry(name = name, bytes = bytes))
             }
         }
@@ -86,5 +100,27 @@ object ZipFb2Reader {
     private fun isSafeName(name: String): Boolean {
         if (name.isBlank() || name.startsWith("/") || name.contains('\\')) return false
         return name.split('/').none { it == ".." }
+    }
+}
+
+/**
+ * Reads one FB2 entry within both the per-entry and remaining archive budgets.
+ * Keeping this separate makes the streaming budget bound testable even when a
+ * ZIP central directory declares an unknown or inaccurate entry size.
+ */
+internal fun readFb2EntryWithinBudget(
+    name: String,
+    declaredSize: Long,
+    expectedCrc: Long,
+    maxEntryBytes: Long,
+    remainingTotalBytes: Long,
+    openInput: () -> InputStream
+): ByteArray {
+    require(remainingTotalBytes > 0L) { "Archive is too large" }
+    require(declaredSize <= maxEntryBytes) { "Archive entry is too large: $name" }
+    val entryBudget = minOf(maxEntryBytes, remainingTotalBytes)
+    require(declaredSize < 0L || declaredSize <= entryBudget) { "Archive is too large" }
+    return openInput().use { input ->
+        readFb2EntryBytes(input, expectedCrc = expectedCrc, maxBytes = entryBudget)
     }
 }

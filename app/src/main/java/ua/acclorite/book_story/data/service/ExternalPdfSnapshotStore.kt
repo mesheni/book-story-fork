@@ -17,6 +17,7 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
@@ -83,6 +84,7 @@ internal fun moveFileAtomically(source: File, destination: File) {
 @Singleton
 class ExternalPdfSnapshotStore @Inject constructor(private val application: Application) {
     private val mutex = Mutex()
+    private val activeImports = ImportLeaseRegistry()
 
     private val directory: File
         get() = File(application.filesDir, SNAPSHOT_DIRECTORY)
@@ -155,5 +157,50 @@ class ExternalPdfSnapshotStore @Inject constructor(private val application: Appl
         val base = externalSnapshotBase(sourceUri)
         directory.listFiles { file -> file.isFile && file.name.startsWith("$base.") }
             ?.forEach { it.delete() }
+    }
+
+    /**
+     * Marks the snapshot for [sourceUri] as needed by an in-flight import or
+     * pending multi-book selection, so storage cleanup will not delete it
+     * before its DB row exists. Release the returned lease when the import ends.
+     */
+    internal fun retainImport(sourceUri: String): ExternalImportLease =
+        activeImports.retain(externalSnapshotBase(sourceUri))
+
+    internal fun activeSnapshotBases(): Set<String> = activeImports.activeBases()
+
+    internal fun isImportActive(sourceUri: String): Boolean =
+        activeImports.isActive(externalSnapshotBase(sourceUri))
+}
+
+internal class ImportLeaseRegistry {
+    private val counts = mutableMapOf<String, Int>()
+
+    fun retain(base: String): ExternalImportLease {
+        synchronized(counts) {
+            counts[base] = (counts[base] ?: 0) + 1
+        }
+        return ExternalImportLease { release(base) }
+    }
+
+    private fun release(base: String) {
+        synchronized(counts) {
+            val count = counts[base] ?: return
+            if (count <= 1) counts.remove(base) else counts[base] = count - 1
+        }
+    }
+
+    fun activeBases(): Set<String> = synchronized(counts) { counts.keys.toSet() }
+
+    fun isActive(base: String): Boolean = synchronized(counts) { counts.containsKey(base) }
+}
+
+class ExternalImportLease internal constructor(
+    private val onRelease: () -> Unit
+) {
+    private val released = AtomicBoolean(false)
+
+    fun release() {
+        if (released.compareAndSet(false, true)) onRelease()
     }
 }

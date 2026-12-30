@@ -71,20 +71,7 @@ object AppModule {
             app,
             BookDatabase::class.java,
             "book_db"
-        ).addMigrations(
-            DatabaseHelper.MANUAL_MIGRATION_2_3, // creates LanguageHistoryEntity table(if does not exist)
-            DatabaseHelper.MANUAL_MIGRATION_4_5, // creates ColorPresetEntity table(if does not exist)
-            DatabaseHelper.MANUAL_MIGRATION_5_6, // creates FavoriteDirectoryEntity table(if does not exist)
-            DatabaseHelper.MANUAL_MIGRATION_13_14, // remove nullability from ColorPresetEntity
-            DatabaseHelper.MANUAL_MIGRATION_14_15, // remove author nullability from BookEntity
-            DatabaseHelper.MANUAL_MIGRATION_15_16, // merge CategoryEntity and CategorySortEntity
-            DatabaseHelper.MANUAL_MIGRATION_16_17, // add PDF source and reader state
-            DatabaseHelper.MANUAL_MIGRATION_17_18, // add local reading statistics
-            DatabaseHelper.MANUAL_MIGRATION_18_19, // cache extracted PDF page text
-            DatabaseHelper.MANUAL_MIGRATION_19_20, // reader notes with highlights
-            DatabaseHelper.MANUAL_MIGRATION_20_21, // reading bookmarks
-            DatabaseHelper.MANUAL_MIGRATION_21_22, // content hash and FB2.ZIP archive entry
-        ).allowMainThreadQueries().build().also { database ->
+        ).addMigrations(*DatabaseHelper.MANUAL_MIGRATIONS).allowMainThreadQueries().build().also { database ->
             // Additional Migrations
             DatabaseHelper.AUTO_MIGRATION_7_8.removeBooksDir(app)
             database.categoryDao.ensureDefaultCategory()

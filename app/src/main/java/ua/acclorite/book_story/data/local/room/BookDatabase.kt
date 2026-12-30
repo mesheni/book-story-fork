@@ -36,7 +36,7 @@ import java.io.File
         NoteEntity::class,
         BookmarkEntity::class
     ],
-    version = 22,
+    version = 23,
     autoMigrations = [
         AutoMigration(1, 2),
         AutoMigration(2, 3),
@@ -360,7 +360,6 @@ object DatabaseHelper {
     fun applyMigration21To22(execSql: (String) -> Unit) {
         execSql("ALTER TABLE BookEntity ADD COLUMN contentHash TEXT DEFAULT NULL")
         execSql("ALTER TABLE BookEntity ADD COLUMN archiveEntry TEXT DEFAULT NULL")
-        execSql("CREATE INDEX IF NOT EXISTS `index_BookEntity_contentHash` ON `BookEntity` (`contentHash`)")
     }
 
     val MANUAL_MIGRATION_21_22 = object : Migration(21, 22) {
@@ -368,4 +367,36 @@ object DatabaseHelper {
             applyMigration21To22(database::execSQL)
         }
     }
+
+    /**
+     * Adds the contentHash index in its own version so databases created by
+     * earlier 1.9 builds (schema 22 without the index) migrate instead of
+     * failing Room's identity check on open.
+     */
+    fun applyMigration22To23(execSql: (String) -> Unit) {
+        execSql("CREATE INDEX IF NOT EXISTS `index_BookEntity_contentHash` ON `BookEntity` (`contentHash`)")
+    }
+
+    val MANUAL_MIGRATION_22_23 = object : Migration(22, 23) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            applyMigration22To23(database::execSQL)
+        }
+    }
+
+    val MANUAL_MIGRATIONS: Array<Migration>
+        get() = arrayOf(
+            MANUAL_MIGRATION_2_3, // creates LanguageHistoryEntity table(if does not exist)
+            MANUAL_MIGRATION_4_5, // creates ColorPresetEntity table(if does not exist)
+            MANUAL_MIGRATION_5_6, // creates FavoriteDirectoryEntity table(if does not exist)
+            MANUAL_MIGRATION_13_14, // remove nullability from ColorPresetEntity
+            MANUAL_MIGRATION_14_15, // remove author nullability from BookEntity
+            MANUAL_MIGRATION_15_16, // merge CategoryEntity and CategorySortEntity
+            MANUAL_MIGRATION_16_17, // add PDF source and reader state
+            MANUAL_MIGRATION_17_18, // add local reading statistics
+            MANUAL_MIGRATION_18_19, // cache extracted PDF page text
+            MANUAL_MIGRATION_19_20, // reader notes with highlights
+            MANUAL_MIGRATION_20_21, // reading bookmarks
+            MANUAL_MIGRATION_21_22, // content hash and FB2.ZIP archive entry
+            MANUAL_MIGRATION_22_23 // index contentHash for exact duplicate lookup
+        )
 }

@@ -30,8 +30,8 @@ interface BookDao {
     @Query("SELECT * FROM bookentity WHERE id=:id")
     suspend fun findBookById(id: Int): BookEntity?
 
-    @Query("SELECT * FROM bookentity WHERE sourceUri = :sourceUri LIMIT 1")
-    suspend fun findBookBySourceUri(sourceUri: String): BookEntity?
+    @Query("SELECT * FROM bookentity WHERE sourceUri = :sourceUri")
+    suspend fun findBooksBySourceUri(sourceUri: String): List<BookEntity>
 
     @Query("SELECT * FROM bookentity WHERE contentHash = :contentHash LIMIT 1")
     suspend fun findBookByContentHash(contentHash: String): BookEntity?

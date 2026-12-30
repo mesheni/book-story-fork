@@ -11,6 +11,7 @@ import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ua.acclorite.book_story.data.local.room.BookDatabase
+import ua.acclorite.book_story.data.service.ExternalPdfSnapshotStore
 import ua.acclorite.book_story.data.service.externalSnapshotBase
 import java.io.File
 import javax.inject.Inject
@@ -19,33 +20,49 @@ import javax.inject.Singleton
 @Singleton
 class StorageManager @Inject constructor(
     private val application: Application,
-    private val database: BookDatabase
+    private val database: BookDatabase,
+    private val snapshots: ExternalPdfSnapshotStore
 ) {
     suspend fun usage(): StorageUsage = withContext(Dispatchers.IO) {
         val externalDir = File(application.filesDir, "external-pdfs")
         val restoredDir = File(application.filesDir, "restored-books")
-        val books = database.bookDao.getAllBooks()
-        val sourceByBase = books.mapNotNull { book ->
-            book.sourceUri?.let { uri -> externalSnapshotBase(uri) to uri }
-        }.toMap()
-        val snapshotEntries = externalDir.listFiles()
-            ?.filter { it.isFile }
-            ?.map { file ->
-                val sourceUri = sourceByBase[file.name.substringBefore('.')]
-                BookCopyEntry(file, sourceUri, orphanSnapshot = sourceUri == null)
-            }
-            .orEmpty()
+        val diskCacheBytes = directoryBytes(application.cacheDir)
+        val pdfTextCacheBytes = database.pdfPageTextDao.totalTextBytes()
+        val snapshotEntries = snapshots.withLock {
+            val activeBases = snapshots.activeSnapshotBases()
+            val books = database.bookDao.getAllBooks()
+            val sourceByBase = books.mapNotNull { book ->
+                book.sourceUri?.let { uri -> externalSnapshotBase(uri) to uri }
+            }.toMap()
+            externalDir.listFiles()
+                ?.filter { it.isFile }
+                ?.map { file ->
+                    val base = file.name.substringBefore('.')
+                    val sourceUri = sourceByBase[base]
+                    val activeImport = base in activeBases
+                    BookCopyEntry(
+                        file = file,
+                        sourceUri = sourceUri,
+                        orphanSnapshot = sourceUri == null && !activeImport,
+                        activeImport = activeImport
+                    )
+                }
+                .orEmpty()
+        }
 
         StorageUsage(
             cacheBytes = cacheUsageBytes(
-                diskCacheBytes = directoryBytes(application.cacheDir),
-                pdfTextCacheBytes = database.pdfPageTextDao.totalTextBytes()
+                diskCacheBytes = diskCacheBytes,
+                pdfTextCacheBytes = pdfTextCacheBytes
             ),
             bookCopyBytes = directoryBytes(externalDir) + directoryBytes(restoredDir),
             removableBookCopyBytes = removableBookCopyBytes(snapshotEntries) { uri -> hasDurableSourceAccess(uri) },
-            userDataBytes = databaseBytes() +
-                    directoryBytes(File(application.filesDir, "datastore")) +
-                    directoryBytes(File(application.filesDir, "covers"))
+            userDataBytes = userDataUsageBytes(
+                databaseBytes = databaseBytes(),
+                pdfTextCacheBytes = pdfTextCacheBytes,
+                otherUserDataBytes = directoryBytes(File(application.filesDir, "datastore")) +
+                        directoryBytes(File(application.filesDir, "covers"))
+            )
         )
     }
 
@@ -64,22 +81,36 @@ class StorageManager @Inject constructor(
      */
     suspend fun clearRestorableBookCopies(): Long = withContext(Dispatchers.IO) {
         val externalDir = File(application.filesDir, "external-pdfs")
-        val files = externalDir.listFiles()?.filter { it.isFile }.orEmpty()
-        if (files.isEmpty()) return@withContext 0L
-        val books = database.bookDao.getAllBooks()
-        val sourceByBase = books.mapNotNull { book ->
-            book.sourceUri?.let { uri -> externalSnapshotBase(uri) to uri }
-        }.toMap()
+        snapshots.withLock {
+            val files = externalDir.listFiles()?.filter { it.isFile }.orEmpty()
+            if (files.isEmpty()) return@withLock 0L
+            val activeBases = snapshots.activeSnapshotBases()
+            val books = database.bookDao.getAllBooks()
+            val sourceByBase = books.mapNotNull { book ->
+                book.sourceUri?.let { uri -> externalSnapshotBase(uri) to uri }
+            }.toMap()
 
-        var freed = 0L
-        files.forEach { file ->
-            val sourceUri = sourceByBase[file.name.substringBefore('.')]
-            if (sourceUri == null || hasDurableSourceAccess(sourceUri)) {
-                val length = file.length()
-                if (file.delete()) freed += length
+            var freed = 0L
+            files.forEach { file ->
+                val base = file.name.substringBefore('.')
+                val sourceUri = sourceByBase[base]
+                val activeImport = base in activeBases
+                // Pending external imports (e.g. a multi-book FB2.ZIP picker)
+                // have a snapshot but no DB row yet; keep their file.
+                val orphanSnapshot = sourceUri == null && !activeImport
+                if (isBookCopyRemovable(
+                        sourceUri = sourceUri,
+                        orphanSnapshot = orphanSnapshot,
+                        activeImport = activeImport,
+                        canRestoreSource = ::hasDurableSourceAccess
+                    )
+                ) {
+                    val length = file.length()
+                    if (file.delete()) freed += length
+                }
             }
+            freed
         }
-        freed
     }
 
     private fun hasDurableSourceAccess(sourceUri: String): Boolean {

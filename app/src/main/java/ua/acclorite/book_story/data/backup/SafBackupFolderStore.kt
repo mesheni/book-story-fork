@@ -11,6 +11,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -43,7 +44,8 @@ class SafBackupFolderStore @Inject constructor(
             arrayOf(
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                DocumentsContract.Document.COLUMN_SIZE
+                DocumentsContract.Document.COLUMN_SIZE,
+                DocumentsContract.Document.COLUMN_MIME_TYPE
             ),
             null, null, null
         ) ?: error("Unable to list backup folder")
@@ -51,10 +53,13 @@ class SafBackupFolderStore @Inject constructor(
             val idIndex = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
             val nameIndex = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
             val sizeIndex = it.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+            val mimeIndex = it.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
             while (it.moveToNext()) {
                 val name = it.getString(nameIndex) ?: continue
                 val size = if (sizeIndex >= 0 && !it.isNull(sizeIndex)) it.getLong(sizeIndex) else 0L
-                entries.add(BackupFolderEntry(it.getString(idIndex), name, size))
+                val isDirectory = mimeIndex >= 0 && !it.isNull(mimeIndex) &&
+                        it.getString(mimeIndex) == DocumentsContract.Document.MIME_TYPE_DIR
+                entries.add(BackupFolderEntry(it.getString(idIndex), name, size, isDirectory))
             }
         }
         entries
@@ -83,18 +88,12 @@ class SafBackupFolderStore @Inject constructor(
     }
 
     /**
-     * Accepts a raw document id (as returned by [write] or [list]) or a full
-     * document URI. This prevents a full document URI being rebuilt as a
-     * document id when validating or deleting the just-written archive.
+     * [documentId] is always a raw SAF document id (as returned by [write] or
+     * [list]) scoped to the selected tree, never a standalone URI that could
+     * point outside it.
      */
-    private fun resolveDocumentUri(treeUri: Uri, documentReference: String): Uri {
-        val parsed = Uri.parse(documentReference)
-        return if (parsed.scheme == "content" || parsed.scheme == "file") {
-            parsed
-        } else {
-            DocumentsContract.buildDocumentUriUsingTree(treeUri, documentReference)
-        }
-    }
+    private fun documentUriInTree(treeUri: Uri, documentId: String): Uri =
+        DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
 
     override suspend fun read(
         folderUri: String,
@@ -102,15 +101,16 @@ class SafBackupFolderStore @Inject constructor(
         read: suspend (java.io.InputStream) -> Unit
     ) = withContext(Dispatchers.IO) {
         val treeUri = Uri.parse(folderUri)
-        val documentUri = resolveDocumentUri(treeUri, documentId)
+        val documentUri = documentUriInTree(treeUri, documentId)
         val input = resolver.openInputStream(documentUri) ?: error("Unable to open backup file")
         input.buffered().use { stream -> read(stream) }
     }
 
     override suspend fun delete(folderUri: String, documentId: String): Unit = withContext(Dispatchers.IO) {
         val treeUri = Uri.parse(folderUri)
-        val documentUri = resolveDocumentUri(treeUri, documentId)
-        DocumentsContract.deleteDocument(resolver, documentUri)
-        Unit
+        val documentUri = documentUriInTree(treeUri, documentId)
+        if (!DocumentsContract.deleteDocument(resolver, documentUri)) {
+            throw IOException("Unable to delete backup archive")
+        }
     }
 }

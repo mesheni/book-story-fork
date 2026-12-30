@@ -35,8 +35,9 @@ class BackupModel @Inject constructor(
     private val validator: BackupArchiveSnapshotValidator
 ) : ViewModel() {
     data class PreparedBackup(val snapshot: BackupSnapshot, val bookCount: Int, val directory: File)
+    data class PendingRestoreSave(val prepared: PreparedBackup, val includeBooks: Boolean)
     private var staged: PreparedBackup? = null
-    private var preparedForRestoreSave: PreparedBackup? = null
+    private var pendingRestoreSave: PendingRestoreSave? = null
 
     /**
      * Writes and validates the archive in a cache staging file first, so
@@ -63,19 +64,22 @@ class BackupModel @Inject constructor(
         }
     }
 
-    /** Survives configuration changes while the pre-restore file picker is open. */
-    fun rememberPreparedForRestoreSave(prepared: PreparedBackup) {
-        preparedForRestoreSave = prepared
+    /**
+     * Survives configuration changes while the pre-restore file picker is open,
+     * including the include-books choice used for that safety backup.
+     */
+    fun rememberPreparedForRestoreSave(prepared: PreparedBackup, includeBooks: Boolean) {
+        pendingRestoreSave = PendingRestoreSave(prepared, includeBooks)
     }
 
-    fun takePreparedForRestoreSave(): PreparedBackup? {
-        val prepared = preparedForRestoreSave
-        preparedForRestoreSave = null
-        return prepared
+    fun takePreparedForRestoreSave(): PendingRestoreSave? {
+        val pending = pendingRestoreSave
+        pendingRestoreSave = null
+        return pending
     }
 
     fun clearPreparedForRestoreSave() {
-        preparedForRestoreSave = null
+        pendingRestoreSave = null
     }
 
     suspend fun prepareImport(uri: Uri): PreparedBackup = withContext(Dispatchers.IO) {
@@ -123,7 +127,7 @@ class BackupModel @Inject constructor(
     fun discard() { staged?.directory?.deleteRecursively(); staged = null }
     override fun onCleared() {
         discard()
-        preparedForRestoreSave = null
+        pendingRestoreSave = null
         super.onCleared()
     }
 }

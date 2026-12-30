@@ -32,8 +32,8 @@ class AddBookUseCaseTest {
         override suspend fun searchBooks(query: String) = Result.success(emptyList<Book>())
         override suspend fun getBook(bookId: Int) = books.firstOrNull { it.id == bookId }
             ?.let { Result.success(it) } ?: Result.failure(NoSuchElementException())
-        override suspend fun getBookBySourceUri(sourceUri: String) = books.firstOrNull { it.sourceUri == sourceUri }
-            ?.let { Result.success(it) } ?: Result.failure(NoSuchElementException())
+        override suspend fun getBooksBySourceUri(sourceUri: String) =
+            Result.success(books.filter { it.sourceUri == sourceUri })
         override suspend fun getBookByContentHash(contentHash: String) = books.firstOrNull { it.contentHash == contentHash }
             ?.let { Result.success(it) } ?: Result.failure(NoSuchElementException())
         override suspend fun getText(bookId: Int, onProgress: (Float) -> Unit) = Result.success(emptyList<ReaderText>())
