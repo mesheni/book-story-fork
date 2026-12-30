@@ -61,6 +61,9 @@ import ua.acclorite.book_story.R
 import ua.acclorite.book_story.domain.model.note.Note
 import ua.acclorite.book_story.domain.model.note.NoteRect
 import ua.acclorite.book_story.domain.model.reader.PdfWord
+import ua.acclorite.book_story.domain.model.reader.ReaderTouchZones
+import ua.acclorite.book_story.domain.model.reader.TouchZoneAction
+import ua.acclorite.book_story.domain.model.reader.resolveTouchZone
 import ua.acclorite.book_story.presentation.reader.ReaderEvent
 import kotlin.math.max
 import kotlin.math.min
@@ -251,6 +254,7 @@ internal fun PdfNativeViewer(
     addPdfNote: (ReaderEvent.OnAddPdfNote) -> Unit,
     openTranslator: (ReaderEvent.OnOpenTranslator) -> Unit,
     openShareApp: (ReaderEvent.OnOpenShareApp) -> Unit,
+    touchZones: ReaderTouchZones,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
@@ -262,7 +266,9 @@ internal fun PdfNativeViewer(
     val currentAdd by rememberUpdatedState(addPdfNote)
     val currentTranslate by rememberUpdatedState(openTranslator)
     val currentShare by rememberUpdatedState(openShareApp)
+    val currentTouchZones by rememberUpdatedState(touchZones)
     val latestPage by rememberUpdatedState(initialPage)
+    var currentPdfPage by remember(uriString) { mutableStateOf(initialPage) }
     var view by remember(uriString) { mutableStateOf<PDFView?>(null) }
     var controller by remember(uriString) { mutableStateOf<PdfSelectionController?>(null) }
     var loading by remember(uriString) { mutableStateOf(true) }
@@ -290,7 +296,9 @@ internal fun PdfNativeViewer(
         val target = navigation.request(initialPage)
         if (activeView?.pdfFile != null && target != null) {
             controller?.clear()
-            activeView.jumpTo(target.coerceIn(0, activeView.pdfFile!!.pagesCount - 1))
+            val clamped = target.coerceIn(0, activeView.pdfFile!!.pagesCount - 1)
+            activeView.jumpTo(clamped)
+            currentPdfPage = clamped
         }
     }
 
@@ -345,6 +353,7 @@ internal fun PdfNativeViewer(
                                             if (restoredZoom > 1f) pdf.zoomTo(restoredZoom.coerceIn(1f, 4f))
                                             val target = navigation.finishLoading(totalPages)
                                             pdf.jumpTo(target)
+                                            currentPdfPage = target
                                             loading = false
                                         }
                                     }
@@ -353,6 +362,7 @@ internal fun PdfNativeViewer(
                         })
                         .onPageChange(object : OnPageChangeListener {
                             override fun onPageChanged(page: Int, totalPages: Int) {
+                                currentPdfPage = page
                                 if (!disposed && navigation.ready) {
                                     selection.clear()
                                     currentPageChanged(ReaderEvent.OnPdfPageChanged(page, totalPages))
@@ -406,7 +416,33 @@ internal fun PdfNativeViewer(
                             }
                         })
                         .onTap(object : OnTapListener {
-                            override fun onTap(e: MotionEvent?): Boolean { selection.clear(); currentToggle(); return true }
+                            override fun onTap(e: MotionEvent?): Boolean {
+                                selection.clear()
+                                val action = e?.let { event ->
+                                    resolveTouchZone(
+                                        event.x,
+                                        pdf.width.toFloat(),
+                                        currentTouchZones
+                                    )
+                                }
+                                when (action) {
+                                    TouchZoneAction.PREVIOUS -> {
+                                        val pages = pdf.pdfFile?.pagesCount ?: 0
+                                        if (!disposed && pages > 0 && currentPdfPage > 0) {
+                                            pdf.jumpTo((currentPdfPage - 1).coerceAtLeast(0))
+                                        }
+                                    }
+                                    TouchZoneAction.NEXT -> {
+                                        val pages = pdf.pdfFile?.pagesCount ?: 0
+                                        if (!disposed && pages > 0 && currentPdfPage < pages - 1) {
+                                            pdf.jumpTo(currentPdfPage + 1)
+                                        }
+                                    }
+                                    TouchZoneAction.NONE -> Unit
+                                    TouchZoneAction.MENU, null -> currentToggle()
+                                }
+                                return true
+                            }
                         })
                         .onLongPress(object : OnLongPressListener {
                             override fun onLongPress(e: MotionEvent?) { e?.let { selection.start(it.x, it.y) } }

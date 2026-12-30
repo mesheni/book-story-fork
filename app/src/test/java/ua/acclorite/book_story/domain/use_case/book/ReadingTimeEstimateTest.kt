@@ -33,6 +33,20 @@ class ReadingTimeEstimateTest {
         assertEquals(false, estimateReadingTime(text, 0, 2)?.isChapter)
     }
 
+    @Test fun prefixWordCountsMatchRemainingEstimate() {
+        val text = listOf(
+            paragraph("one two"),
+            chapter("Chapter"),
+            paragraph("three four"),
+            paragraph("five six")
+        )
+        val counts = countWordsInText(text)
+        assertEquals(listOf(2, 0, 2, 2), counts.toList())
+        assertEquals(2, estimateRemainingMinutes(counts, 2, 2))
+        assertEquals(1, estimateRemainingMinutes(counts, 3, 2))
+        assertNull(estimateRemainingMinutes(IntArray(0), 0, 2))
+    }
+
     @Test fun remainingMinutesCountsFromIndexToEndOfBook() {
         val text = listOf(
             paragraph("one two"),

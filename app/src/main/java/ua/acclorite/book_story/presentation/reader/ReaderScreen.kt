@@ -55,6 +55,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ua.acclorite.book_story.core.helpers.calculateProgress
 import ua.acclorite.book_story.domain.model.library.PdfOpenMode
+import ua.acclorite.book_story.domain.model.reader.ReaderTouchZones
 import ua.acclorite.book_story.domain.use_case.book.ReadingTimeEstimate
 import ua.acclorite.book_story.domain.use_case.book.estimateReadingTime
 import androidx.compose.ui.res.stringResource
@@ -463,6 +464,13 @@ data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parc
             fullscreen = settings.fullscreen.value
         )
 
+        val touchZones = ReaderTouchZones(
+            enabled = settings.readerTouchZonesEnabled.value,
+            left = settings.touchZoneLeft.value,
+            center = settings.touchZoneCenter.value,
+            right = settings.touchZoneRight.value
+        )
+
         ReaderContent(
             book = state.value.book,
             text = state.value.text,
@@ -527,6 +535,7 @@ data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parc
             horizontalGestureAlphaAnim = settings.horizontalGestureAlphaAnim.value,
             horizontalGesturePullAnim = settings.horizontalGesturePullAnim.value,
             horizontalGestureDisableScrolling = settings.horizontalGestureDisableScrolling.value,
+            touchZones = touchZones,
             highlightedReading = settings.highlightedReading.value,
             highlightedReadingThickness = highlightedReadingThickness,
             progress = progress,

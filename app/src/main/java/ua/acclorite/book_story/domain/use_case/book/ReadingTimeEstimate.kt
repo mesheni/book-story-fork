@@ -24,13 +24,24 @@ fun estimateRemainingMinutes(
     text: List<ReaderText>,
     index: Int,
     wordsPerMinute: Int
-): Int? {
-    if (text.isEmpty() || wordsPerMinute <= 0) return null
-    val start = index.coerceIn(0, text.lastIndex)
-    val words = (start..text.lastIndex).sumOf { i ->
+): Int? = estimateRemainingMinutes(countWordsInText(text), index, wordsPerMinute)
+
+/** Per-item word counts so callers can recompute the remaining estimate cheaply. */
+fun countWordsInText(text: List<ReaderText>): IntArray =
+    IntArray(text.size) { i ->
         val item = text[i]
         if (item is ReaderText.Text) WORD_PATTERN.findAll(item.line.text).count() else 0
     }
+
+fun estimateRemainingMinutes(
+    wordCounts: IntArray,
+    index: Int,
+    wordsPerMinute: Int
+): Int? {
+    if (wordCounts.isEmpty() || wordsPerMinute <= 0) return null
+    val start = index.coerceIn(0, wordCounts.lastIndex)
+    var words = 0
+    for (i in start..wordCounts.lastIndex) words += wordCounts[i]
     if (words == 0) return null
     return ceil(words.toDouble() / wordsPerMinute).toInt()
 }

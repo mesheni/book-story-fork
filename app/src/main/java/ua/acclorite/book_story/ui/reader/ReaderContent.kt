@@ -34,6 +34,7 @@ import ua.acclorite.book_story.domain.model.reader.ReaderText
 import ua.acclorite.book_story.domain.model.reader.PdfSearchResult
 import ua.acclorite.book_story.domain.model.reader.TextSearchResult
 import ua.acclorite.book_story.domain.model.reader.ReaderText.Chapter
+import ua.acclorite.book_story.domain.model.reader.ReaderTouchZones
 import ua.acclorite.book_story.presentation.reader.ReaderEvent
 import ua.acclorite.book_story.presentation.reader.model.Checkpoint
 import ua.acclorite.book_story.presentation.reader.model.ReaderFontThickness
@@ -108,6 +109,7 @@ fun ReaderContent(
     horizontalGestureAlphaAnim: Boolean,
     horizontalGesturePullAnim: Boolean,
     horizontalGestureDisableScrolling: Boolean,
+    touchZones: ReaderTouchZones,
     highlightedReading: Boolean,
     highlightedReadingThickness: FontWeight,
     progress: String,
@@ -252,7 +254,8 @@ fun ReaderContent(
             selectPdfSearchResult = selectPdfSearchResult,
             addPdfNote = addPdfNote,
             openTranslator = openTranslator,
-            openShareApp = openShareApp
+            openShareApp = openShareApp,
+            touchZones = touchZones
         )
     } else if (isLoading || errorMessage == null) {
         ReaderScaffold(
@@ -286,6 +289,7 @@ fun ReaderContent(
             horizontalGestureAlphaAnim = horizontalGestureAlphaAnim,
             horizontalGesturePullAnim = horizontalGesturePullAnim,
             horizontalGestureDisableScrolling = horizontalGestureDisableScrolling,
+            touchZones = touchZones,
             highlightedReading = highlightedReading,
             highlightedReadingThickness = highlightedReadingThickness,
             progress = progress,

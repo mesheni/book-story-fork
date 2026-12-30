@@ -49,6 +49,8 @@ import ua.acclorite.book_story.domain.use_case.book.SearchPdfPagesUseCase
 import ua.acclorite.book_story.domain.use_case.book.SearchTextUseCase
 import ua.acclorite.book_story.domain.use_case.book.UpdateBookUseCase
 import ua.acclorite.book_story.domain.use_case.book.ReadingPaceTracker
+import ua.acclorite.book_story.domain.use_case.book.countWordsInText
+import ua.acclorite.book_story.domain.use_case.book.estimateRemainingMinutes
 import ua.acclorite.book_story.domain.use_case.bookmark.AddBookmarkUseCase
 import ua.acclorite.book_story.domain.use_case.bookmark.DeleteBookmarkUseCase
 import ua.acclorite.book_story.domain.use_case.bookmark.GetBookmarksUseCase
@@ -107,6 +109,7 @@ class ReaderModel @Inject constructor(
     private val readerGeneration = ReaderGeneration()
     private val paceTracker = ReadingPaceTracker()
     private var paceIndex: Int? = null
+    private var textWordCounts: IntArray = IntArray(0)
     private val paceWordPattern = Regex("[\\p{L}\\p{N}]+(?:['’\\-][\\p{L}\\p{N}]+)*")
 
     private fun resetPaceTracking() { paceTracker.reset(); paceIndex = null }
@@ -172,6 +175,7 @@ class ReaderModel @Inject constructor(
                         }
                         ensureActive()
                         if (generation != textLoadGeneration.get() || _state.value.book.id != bookId) return@withContext
+                        textWordCounts = countWordsInText(text)
 
                         if (text.isEmpty()) {
                             _state.update {
@@ -1239,9 +1243,33 @@ class ReaderModel @Inject constructor(
         }
     }
 
+    private fun currentReadingSpeed(): Int {
+        val learned = settingsManager.learnedReadingPace.lastValue
+        return if (settingsManager.autoReadingPace.lastValue && learned in 50..600) {
+            learned
+        } else {
+            settingsManager.readingWordsPerMinute.lastValue.coerceAtLeast(1)
+        }
+    }
+
     private suspend fun saveCurrentBook() = bookSaveMutex.withLock {
-        val book = _state.value.book
-        val saved = savedPdfOpenModeOverride?.let { book.copy(pdfOpenMode = it.value) } ?: book
+        val current = _state.value
+        val book = current.book
+        val estimated = if (current.text.isNotEmpty() && textWordCounts.isNotEmpty()) {
+            estimateRemainingMinutes(
+                wordCounts = textWordCounts,
+                index = book.scrollIndex,
+                wordsPerMinute = currentReadingSpeed()
+            )
+        } else null
+        val bookWithEstimate = if (current.text.isNotEmpty()) {
+            book.copy(estimatedMinutesLeft = estimated)
+        } else {
+            book
+        }
+        val saved = savedPdfOpenModeOverride?.let {
+            bookWithEstimate.copy(pdfOpenMode = it.value)
+        } ?: bookWithEstimate
         if (book.id >= 0) updateBookUseCase(saved)
     }
 

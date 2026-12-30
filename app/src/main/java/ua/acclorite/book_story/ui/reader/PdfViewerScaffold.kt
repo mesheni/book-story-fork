@@ -38,6 +38,7 @@ import ua.acclorite.book_story.domain.model.library.Book
 import ua.acclorite.book_story.domain.model.note.Note
 import ua.acclorite.book_story.domain.model.reader.PdfSearchResult
 import ua.acclorite.book_story.domain.model.reader.PdfWord
+import ua.acclorite.book_story.domain.model.reader.ReaderTouchZones
 import ua.acclorite.book_story.presentation.reader.ReaderEvent
 import ua.acclorite.book_story.presentation.reader.PdfReadingTimeData
 import ua.acclorite.book_story.presentation.reader.PdfReadingTimeModel
@@ -79,7 +80,8 @@ fun PdfViewerScaffold(
     selectPdfSearchResult: (ReaderEvent.OnSelectPdfSearchResult) -> Unit,
     addPdfNote: (ReaderEvent.OnAddPdfNote) -> Unit,
     openTranslator: (ReaderEvent.OnOpenTranslator) -> Unit,
-    openShareApp: (ReaderEvent.OnOpenShareApp) -> Unit
+    openShareApp: (ReaderEvent.OnOpenShareApp) -> Unit,
+    touchZones: ReaderTouchZones
 ) {
     val settings = LocalSettings.current
     val showTime = settings.showReadingTime.value
@@ -152,6 +154,7 @@ fun PdfViewerScaffold(
             addPdfNote = addPdfNote,
             openTranslator = openTranslator,
             openShareApp = openShareApp,
+            touchZones = touchZones,
             modifier = Modifier.padding(innerPadding)
         )
     }

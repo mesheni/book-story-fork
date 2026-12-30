@@ -12,6 +12,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -26,10 +28,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -39,6 +43,9 @@ import androidx.compose.ui.unit.dp
 import ua.acclorite.book_story.R
 import ua.acclorite.book_story.domain.model.note.Note
 import ua.acclorite.book_story.domain.model.reader.ReaderText
+import ua.acclorite.book_story.domain.model.reader.ReaderTouchZones
+import ua.acclorite.book_story.domain.model.reader.TouchZoneAction
+import ua.acclorite.book_story.domain.model.reader.resolveTouchZone
 import ua.acclorite.book_story.presentation.reader.ReaderEvent
 import ua.acclorite.book_story.presentation.reader.model.NoteAnchorMatcher
 import ua.acclorite.book_story.presentation.reader.model.ReaderFontThickness
@@ -54,6 +61,7 @@ import ua.acclorite.book_story.ui.common.helpers.showToast
 import ua.acclorite.book_story.ui.reader.model.FontWithName
 import ua.acclorite.book_story.ui.theme.model.HorizontalAlignment
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -71,6 +79,7 @@ fun ReaderLayout(
     horizontalGestureAlphaAnim: Boolean,
     horizontalGesturePullAnim: Boolean,
     horizontalGestureDisableScrolling: Boolean,
+    touchZones: ReaderTouchZones,
     highlightedReading: Boolean,
     highlightedReadingThickness: FontWeight,
     progress: String,
@@ -110,6 +119,16 @@ fun ReaderLayout(
     openDictionary: (ReaderEvent.OnOpenDictionary) -> Unit
 ) {
     val activity = LocalActivity.current
+    val scope = rememberCoroutineScope()
+
+    fun toggleMenu() {
+        menuVisibility(
+            ReaderEvent.OnMenuVisibility(
+                show = !showMenu,
+                saveCheckpoint = true
+            )
+        )
+    }
 
     // Char ranges to highlight per LazyColumn item, derived from anchored notes.
     // Regular books: stored anchors are exact, compute synchronously (no flicker).
@@ -184,16 +203,28 @@ fun ReaderLayout(
                 .background(backgroundColor)
                 .then(
                     if (!isLoading && toolbarHidden) {
-                        Modifier.noRippleClickable(
-                            onClick = {
-                                menuVisibility(
-                                    ReaderEvent.OnMenuVisibility(
-                                        show = !showMenu,
-                                        saveCheckpoint = true
-                                    )
-                                )
+                        if (touchZones.enabled) {
+                            Modifier.pointerInput(touchZones) {
+                                detectTapGestures { offset ->
+                                    when (resolveTouchZone(offset.x, size.width.toFloat(), touchZones)) {
+                                        TouchZoneAction.MENU, null -> toggleMenu()
+                                        TouchZoneAction.PREVIOUS -> scope.launch {
+                                            val step = (listState.layoutInfo.viewportSize.height
+                                                .takeIf { it > 0 } ?: 1000) * 0.85f
+                                            listState.scrollBy(-step)
+                                        }
+                                        TouchZoneAction.NEXT -> scope.launch {
+                                            val step = (listState.layoutInfo.viewportSize.height
+                                                .takeIf { it > 0 } ?: 1000) * 0.85f
+                                            listState.scrollBy(step)
+                                        }
+                                        TouchZoneAction.NONE -> Unit
+                                    }
+                                }
                             }
-                        )
+                        } else {
+                            Modifier.noRippleClickable(onClick = { toggleMenu() })
+                        }
                     } else Modifier
                 )
                 .padding(contentPadding)
