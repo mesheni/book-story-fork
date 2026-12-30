@@ -112,9 +112,83 @@ class BookMigrationTest {
         assertEquals(23, v23.getValue("version").jsonPrimitive.int)
         assertTrue("index_BookEntity_contentHash" in bookEntityIndexNames(v23))
 
+        val v24 = schemaJson(24)
+        assertEquals(24, v24.getValue("version").jsonPrimitive.int)
+        val bookColumns = v24.getValue("entities").jsonArray
+            .map { it.jsonObject }
+            .first { it.getValue("tableName").jsonPrimitive.content == "BookEntity" }
+            .getValue("fields").jsonArray
+            .map { it.jsonObject.getValue("columnName").jsonPrimitive.content }
+            .toSet()
+        assertTrue(
+            "v24 BookEntity missing metadata columns: $bookColumns",
+            bookColumns.containsAll(
+                setOf("series", "seriesIndex", "manualSeriesOrder", "tags", "estimatedMinutesLeft")
+            )
+        )
+
         val migrations = DatabaseHelper.MANUAL_MIGRATIONS
         assertTrue(migrations.any { it.startVersion == 21 && it.endVersion == 22 })
         assertTrue(migrations.any { it.startVersion == 22 && it.endVersion == 23 })
+        assertTrue(migrations.any { it.startVersion == 23 && it.endVersion == 24 })
+    }
+
+    @Test
+    fun migration23To24AddsNullableMetadataColumnsAndPreservesBookAndNotes() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute(createV22BookEntity)
+                statement.execute(createV22NoteEntity)
+                statement.execute(
+                    """
+                    INSERT INTO BookEntity
+                        (id, title, author, filePath, scrollIndex, scrollOffset, progress,
+                         categories, contentHash, archiveEntry)
+                    VALUES
+                        (1, 'Идиот', 'Достоевский', '/books/idiot.epub', 4, 12, 0.35,
+                         '[]', 'hash-1', NULL)
+                    """.trimIndent()
+                )
+                statement.execute(
+                    """
+                    INSERT INTO NoteEntity
+                        (bookId, selectedText, note, color, createdAt)
+                    VALUES
+                        (1, 'Цитата', 'Заметка', 1, 2000)
+                    """.trimIndent()
+                )
+            }
+
+            DatabaseHelper.applyMigration23To24 { sql ->
+                connection.createStatement().use { it.execute(sql) }
+            }
+
+            connection.createStatement().use { statement ->
+                statement.executeQuery(
+                    """
+                    SELECT b.title, b.scrollIndex, b.scrollOffset, b.progress,
+                           b.series, b.seriesIndex, b.manualSeriesOrder,
+                           b.tags, b.estimatedMinutesLeft, n.note
+                    FROM BookEntity b
+                    JOIN NoteEntity n ON n.bookId = b.id
+                    WHERE b.id = 1
+                    """.trimIndent()
+                ).use { cursor ->
+                    assertTrue(cursor.next())
+                    assertEquals("Идиот", cursor.getString("title"))
+                    assertEquals(4, cursor.getInt("scrollIndex"))
+                    assertEquals(12, cursor.getInt("scrollOffset"))
+                    assertEquals(0.35, cursor.getDouble("progress"), 0.0001)
+                    assertNull(cursor.getString("series"))
+                    assertNull(cursor.getObject("seriesIndex"))
+                    assertNull(cursor.getObject("manualSeriesOrder"))
+                    assertNull(cursor.getString("tags"))
+                    assertNull(cursor.getObject("estimatedMinutesLeft"))
+                    assertEquals("Заметка", cursor.getString("note"))
+                    assertFalse(cursor.next())
+                }
+            }
+        }
     }
 
     private fun hasIndex(statement: Statement, table: String, indexName: String): Boolean {

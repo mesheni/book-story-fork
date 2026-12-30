@@ -28,7 +28,12 @@ class BackupValidationTest {
             "BookEntity" to mapOf(
                 "id" to BackupColumn("INTEGER", true),
                 "contentHash" to BackupColumn("TEXT", false),
-                "archiveEntry" to BackupColumn("TEXT", false)
+                "archiveEntry" to BackupColumn("TEXT", false),
+                "series" to BackupColumn("TEXT", false),
+                "seriesIndex" to BackupColumn("REAL", false),
+                "manualSeriesOrder" to BackupColumn("INTEGER", false),
+                "tags" to BackupColumn("TEXT", false),
+                "estimatedMinutesLeft" to BackupColumn("INTEGER", false)
             ),
             "NoteEntity" to mapOf("id" to BackupColumn("INTEGER", true), "bookId" to BackupColumn("INTEGER", true))
         )

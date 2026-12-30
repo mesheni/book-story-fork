@@ -43,7 +43,22 @@ data class Book(
     val contentHash: String? = null,
 
     /** Entry name inside an FB2.ZIP archive, null for regular files. */
-    val archiveEntry: String? = null
+    val archiveEntry: String? = null,
+
+    /** Book series name parsed from metadata or edited by the user. */
+    val series: String? = null,
+
+    /** Volume number inside the series parsed from metadata. */
+    val seriesIndex: Float? = null,
+
+    /** User override for the volume order inside the series. */
+    val manualSeriesOrder: Int? = null,
+
+    /** Free-form user tags. */
+    val tags: List<String> = emptyList(),
+
+    /** Estimated remaining reading time in minutes, when known. */
+    val estimatedMinutesLeft: Int? = null
 ) : Parcelable {
     companion object {
         val default = Book(

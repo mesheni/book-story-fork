@@ -32,7 +32,12 @@ class BookMapperImpl @Inject constructor() : BookMapper {
             pdfPage = book.pdfPage,
             pdfProgress = book.pdfProgress,
             contentHash = book.contentHash,
-            archiveEntry = book.archiveEntry
+            archiveEntry = book.archiveEntry,
+            series = book.series,
+            seriesIndex = book.seriesIndex,
+            manualSeriesOrder = book.manualSeriesOrder,
+            tags = book.tags.ifEmpty { null },
+            estimatedMinutesLeft = book.estimatedMinutesLeft
         )
     }
 
@@ -59,7 +64,12 @@ class BookMapperImpl @Inject constructor() : BookMapper {
             pdfPage = bookEntity.pdfPage,
             pdfProgress = bookEntity.pdfProgress,
             contentHash = bookEntity.contentHash,
-            archiveEntry = bookEntity.archiveEntry
+            archiveEntry = bookEntity.archiveEntry,
+            series = bookEntity.series,
+            seriesIndex = bookEntity.seriesIndex,
+            manualSeriesOrder = bookEntity.manualSeriesOrder,
+            tags = bookEntity.tags.orEmpty(),
+            estimatedMinutesLeft = bookEntity.estimatedMinutesLeft
         )
     }
 }

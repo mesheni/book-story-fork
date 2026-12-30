@@ -12,9 +12,10 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverters
 import ua.acclorite.book_story.data.converter.CategoryConverter
+import ua.acclorite.book_story.data.converter.StringListConverter
 
 @Entity(indices = [Index("contentHash")])
-@TypeConverters(CategoryConverter::class)
+@TypeConverters(CategoryConverter::class, StringListConverter::class)
 data class BookEntity(
     @PrimaryKey(true) val id: Int = 0,
     val title: String,
@@ -31,5 +32,10 @@ data class BookEntity(
     @ColumnInfo(defaultValue = "0") val pdfPage: Int = 0,
     @ColumnInfo(defaultValue = "0.0") val pdfProgress: Float = 0f,
     @ColumnInfo(defaultValue = "NULL") val contentHash: String? = null,
-    @ColumnInfo(defaultValue = "NULL") val archiveEntry: String? = null
+    @ColumnInfo(defaultValue = "NULL") val archiveEntry: String? = null,
+    @ColumnInfo(defaultValue = "NULL") val series: String? = null,
+    @ColumnInfo(defaultValue = "NULL") val seriesIndex: Float? = null,
+    @ColumnInfo(defaultValue = "NULL") val manualSeriesOrder: Int? = null,
+    @ColumnInfo(defaultValue = "NULL") val tags: List<String>? = null,
+    @ColumnInfo(defaultValue = "NULL") val estimatedMinutesLeft: Int? = null
 )

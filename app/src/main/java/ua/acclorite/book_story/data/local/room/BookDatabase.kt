@@ -36,7 +36,7 @@ import java.io.File
         NoteEntity::class,
         BookmarkEntity::class
     ],
-    version = 23,
+    version = 24,
     autoMigrations = [
         AutoMigration(1, 2),
         AutoMigration(2, 3),
@@ -383,6 +383,24 @@ object DatabaseHelper {
         }
     }
 
+    /**
+     * Adds 1.9.1 book metadata: series/volume order, user tags and the cached
+     * remaining reading estimate used by smart collections.
+     */
+    fun applyMigration23To24(execSql: (String) -> Unit) {
+        execSql("ALTER TABLE BookEntity ADD COLUMN series TEXT DEFAULT NULL")
+        execSql("ALTER TABLE BookEntity ADD COLUMN seriesIndex REAL DEFAULT NULL")
+        execSql("ALTER TABLE BookEntity ADD COLUMN manualSeriesOrder INTEGER DEFAULT NULL")
+        execSql("ALTER TABLE BookEntity ADD COLUMN tags TEXT DEFAULT NULL")
+        execSql("ALTER TABLE BookEntity ADD COLUMN estimatedMinutesLeft INTEGER DEFAULT NULL")
+    }
+
+    val MANUAL_MIGRATION_23_24 = object : Migration(23, 24) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            applyMigration23To24(database::execSQL)
+        }
+    }
+
     val MANUAL_MIGRATIONS: Array<Migration>
         get() = arrayOf(
             MANUAL_MIGRATION_2_3, // creates LanguageHistoryEntity table(if does not exist)
@@ -397,6 +415,7 @@ object DatabaseHelper {
             MANUAL_MIGRATION_19_20, // reader notes with highlights
             MANUAL_MIGRATION_20_21, // reading bookmarks
             MANUAL_MIGRATION_21_22, // content hash and FB2.ZIP archive entry
-            MANUAL_MIGRATION_22_23 // index contentHash for exact duplicate lookup
+            MANUAL_MIGRATION_22_23, // index contentHash for exact duplicate lookup
+            MANUAL_MIGRATION_23_24 // series, tags and remaining reading estimate
         )
 }

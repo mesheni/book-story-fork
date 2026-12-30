@@ -15,6 +15,7 @@ import ua.acclorite.book_story.core.log.logE
 import ua.acclorite.book_story.core.ui.UIText
 import ua.acclorite.book_story.data.model.file.CachedFile
 import ua.acclorite.book_story.domain.model.library.Book
+import ua.acclorite.book_story.domain.model.library.parseSeriesNumber
 import java.util.zip.ZipFile
 import javax.inject.Inject
 
@@ -63,6 +64,30 @@ class EpubFileParser @Inject constructor() : FileParser {
                         }
                     }
 
+                    val series = document
+                        .select("metadata > meta[name=calibre:series]")
+                        .attr("content")
+                        .trim()
+                        .takeIf { it.isNotBlank() }
+                        ?: document
+                            .select("metadata > meta[property=belongs-to-collection]")
+                            .firstOrNull()
+                            ?.text()
+                            ?.trim()
+                            ?.takeIf { it.isNotBlank() }
+                    val seriesIndexRaw = document
+                        .select("metadata > meta[name=calibre:series_index]")
+                        .attr("content")
+                        .trim()
+                        .ifEmpty {
+                            document
+                                .select("metadata > meta[property=group-position]")
+                                .firstOrNull()
+                                ?.text()
+                                ?.trim()
+                                .orEmpty()
+                        }
+
                     book = Book(
                         title = title,
                         author = author,
@@ -73,7 +98,9 @@ class EpubFileParser @Inject constructor() : FileParser {
                         filePath = cachedFile.path,
                         lastOpened = null,
                         categories = emptyList(),
-                        coverImage = null
+                        coverImage = null,
+                        series = series,
+                        seriesIndex = parseSeriesNumber(seriesIndexRaw)
                     )
                 }
             }

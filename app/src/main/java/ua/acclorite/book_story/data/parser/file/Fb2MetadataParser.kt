@@ -11,6 +11,7 @@ import org.jsoup.parser.Parser
 import ua.acclorite.book_story.R
 import ua.acclorite.book_story.core.ui.UIText
 import ua.acclorite.book_story.domain.model.library.Book
+import ua.acclorite.book_story.domain.model.library.parseSeriesNumber
 import java.io.InputStream
 import javax.inject.Inject
 
@@ -41,6 +42,11 @@ class Fb2MetadataParser @Inject constructor() {
             val description = document.selectFirst("annotation")?.text()?.trim()
                 ?.takeIf { it.isNotBlank() }
 
+            val sequence = document.selectFirst("title-info > sequence")
+                ?: document.selectFirst("sequence")
+            val series = sequence?.attr("name")?.trim()?.takeIf { it.isNotBlank() }
+            val seriesIndex = parseSeriesNumber(sequence?.attr("number"))
+
             Book(
                 title = title,
                 author = author,
@@ -52,7 +58,9 @@ class Fb2MetadataParser @Inject constructor() {
                 lastOpened = null,
                 categories = emptyList(),
                 coverImage = null,
-                archiveEntry = archiveEntry
+                archiveEntry = archiveEntry,
+                series = series,
+                seriesIndex = seriesIndex
             )
         } catch (e: Exception) {
             null
