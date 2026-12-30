@@ -111,6 +111,7 @@ fun ReaderContent(
     horizontalGesturePullAnim: Boolean,
     horizontalGestureDisableScrolling: Boolean,
     touchZones: ReaderTouchZones,
+    sessionGeneration: Int,
     highlightedReading: Boolean,
     highlightedReadingThickness: FontWeight,
     progress: String,
@@ -257,6 +258,7 @@ fun ReaderContent(
             openTranslator = openTranslator,
             openShareApp = openShareApp,
             touchZones = touchZones,
+            sessionGeneration = sessionGeneration,
             onEstimatedMinutesLeft = estimatedMinutesLeftChanged
         )
     } else if (isLoading || errorMessage == null) {

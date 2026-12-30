@@ -84,6 +84,7 @@ fun PdfViewerScaffold(
     openTranslator: (ReaderEvent.OnOpenTranslator) -> Unit,
     openShareApp: (ReaderEvent.OnOpenShareApp) -> Unit,
     touchZones: ReaderTouchZones,
+    sessionGeneration: Int,
     onEstimatedMinutesLeft: (ReaderEvent.OnEstimatedMinutesLeft) -> Unit
 ) {
     val settings = LocalSettings.current
@@ -106,8 +107,17 @@ fun PdfViewerScaffold(
             timeData?.let { estimatePdfRemainingMinutes(it.pages, initialPage, speed) }
         }
     }
-    LaunchedEffect(remainingMinutes) {
-        onEstimatedMinutesLeft(ReaderEvent.OnEstimatedMinutesLeft(remainingMinutes))
+    LaunchedEffect(remainingMinutes, book.id, sessionGeneration) {
+        val minutes = remainingMinutes ?: return@LaunchedEffect
+        if (sessionGeneration > 0) {
+            onEstimatedMinutesLeft(
+                ReaderEvent.OnEstimatedMinutesLeft(
+                    bookId = book.id,
+                    sessionGeneration = sessionGeneration,
+                    minutes = minutes
+                )
+            )
+        }
     }
     var showPageDialog by remember { mutableStateOf(false) }
     var showThumbnails by remember { mutableStateOf(false) }

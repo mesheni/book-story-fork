@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -120,6 +121,7 @@ fun ReaderLayout(
     openDictionary: (ReaderEvent.OnOpenDictionary) -> Unit
 ) {
     val activity = LocalActivity.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val showMenuState = rememberUpdatedState(showMenu)
 
@@ -130,6 +132,23 @@ fun ReaderLayout(
                 saveCheckpoint = true
             )
         )
+    }
+
+    fun handleTouchZoneTap(x: Float, width: Float) {
+        when (resolveTouchZone(x, width, touchZones)) {
+            TouchZoneAction.MENU, null -> toggleMenu()
+            TouchZoneAction.PREVIOUS -> scope.launch {
+                val step = (listState.layoutInfo.viewportSize.height
+                    .takeIf { it > 0 } ?: 1000) * 0.85f
+                listState.scrollBy(-step)
+            }
+            TouchZoneAction.NEXT -> scope.launch {
+                val step = (listState.layoutInfo.viewportSize.height
+                    .takeIf { it > 0 } ?: 1000) * 0.85f
+                listState.scrollBy(step)
+            }
+            TouchZoneAction.NONE -> Unit
+        }
     }
 
     // Char ranges to highlight per LazyColumn item, derived from anchored notes.
@@ -208,20 +227,7 @@ fun ReaderLayout(
                         if (touchZones.enabled) {
                             Modifier.pointerInput(touchZones) {
                                 detectTapGestures { offset ->
-                                    when (resolveTouchZone(offset.x, size.width.toFloat(), touchZones)) {
-                                        TouchZoneAction.MENU, null -> toggleMenu()
-                                        TouchZoneAction.PREVIOUS -> scope.launch {
-                                            val step = (listState.layoutInfo.viewportSize.height
-                                                .takeIf { it > 0 } ?: 1000) * 0.85f
-                                            listState.scrollBy(-step)
-                                        }
-                                        TouchZoneAction.NEXT -> scope.launch {
-                                            val step = (listState.layoutInfo.viewportSize.height
-                                                .takeIf { it > 0 } ?: 1000) * 0.85f
-                                            listState.scrollBy(step)
-                                        }
-                                        TouchZoneAction.NONE -> Unit
-                                    }
+                                    handleTouchZoneTap(offset.x, size.width.toFloat())
                                 }
                             }
                         } else {
@@ -295,6 +301,9 @@ fun ReaderLayout(
                                     noteHighlights = noteHighlights[index].orEmpty(),
                                     toolbarHidden = toolbarHidden,
                                     touchZonesEnabled = touchZones.enabled,
+                                    onTouchZoneTap = { rootX ->
+                                        handleTouchZoneTap(rootX, view.width.toFloat())
+                                    },
                                     openTranslator = openTranslator,
                                     menuVisibility = menuVisibility
                                 )

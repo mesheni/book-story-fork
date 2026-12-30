@@ -86,7 +86,7 @@ data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parc
     @Composable
     override fun Content() {
         val screenModel = hiltViewModel<ReaderModel>()
-        val readerGeneration = remember(screenModel, bookId) { intArrayOf(0) }
+        var sessionGeneration by remember(screenModel, bookId) { mutableStateOf(0) }
         val settingsModel = hiltViewModel<SettingsModel>()
         val settings = LocalSettings.current
 
@@ -114,7 +114,8 @@ data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parc
 
         val activity = LocalActivity.current
         val lifecycleOwner = LocalLifecycleOwner.current
-        DisposableEffect(lifecycleOwner, screenModel) {
+        DisposableEffect(lifecycleOwner, screenModel, sessionGeneration) {
+            val generation = sessionGeneration
             val observer = LifecycleEventObserver { _, event ->
                 when (event) {
                     Lifecycle.Event.ON_START -> screenModel.setReadingForeground(true)
@@ -128,7 +129,9 @@ data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parc
             }
             onDispose {
                 lifecycleOwner.lifecycle.removeObserver(observer)
-                screenModel.onReaderDisposed()
+                if (generation > 0 && screenModel.isLatestReaderGeneration(generation)) {
+                    screenModel.onReaderDisposed()
+                }
             }
         }
         val density = LocalDensity.current
@@ -404,8 +407,8 @@ data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parc
         }
         val progress = "${bookProgress}${chapterProgress}" + (timeLabel?.let { " · $it" } ?: "")
 
-        LaunchedEffect(Unit) {
-            readerGeneration[0] = screenModel.init(bookId = bookId)
+        LaunchedEffect(bookId, screenModel) {
+            sessionGeneration = screenModel.init(bookId = bookId)
         }
         LaunchedEffect(settings.fullscreen.value) {
             screenModel.onEvent(
@@ -419,42 +422,57 @@ data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parc
             screenModel.updateProgress(listState)
         }
 
-        DisposableEffect(settings.screenOrientation.value) {
+        DisposableEffect(settings.screenOrientation.value, sessionGeneration) {
+            val generation = sessionGeneration
             activity.requestedOrientation = settings.screenOrientation.lastValue.code
             onDispose {
-                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                if (generation > 0 && screenModel.isLatestReaderGeneration(generation)) {
+                    activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                }
             }
         }
         DisposableEffect(
             settings.screenBrightness.value,
-            settings.customScreenBrightness.value
+            settings.customScreenBrightness.value,
+            sessionGeneration
         ) {
+            val generation = sessionGeneration
             when (settings.customScreenBrightness.lastValue) {
                 true -> activity.setBrightness(brightness = settings.screenBrightness.lastValue)
                 false -> activity.setBrightness(brightness = null)
             }
 
             onDispose {
-                activity.setBrightness(brightness = null)
+                if (generation > 0 && screenModel.isLatestReaderGeneration(generation)) {
+                    activity.setBrightness(brightness = null)
+                }
             }
         }
-        DisposableEffect(settings.keepScreenOn.value) {
+        DisposableEffect(settings.keepScreenOn.value, sessionGeneration) {
+            val generation = sessionGeneration
             when (settings.keepScreenOn.lastValue) {
                 true -> activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 false -> activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
             onDispose {
-                activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                if (generation > 0 && screenModel.isLatestReaderGeneration(generation)) {
+                    activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
             }
         }
 
-        DisposableEffect(Unit) {
+        DisposableEffect(sessionGeneration) {
+            val generation = sessionGeneration
             onDispose {
-                screenModel.clearAsync(readerGeneration[0])
-                WindowCompat.getInsetsController(
-                    activity.window,
-                    activity.window.decorView
-                ).show(WindowInsetsCompat.Type.systemBars())
+                if (generation > 0) {
+                    screenModel.clearAsync(generation)
+                    if (screenModel.isLatestReaderGeneration(generation)) {
+                        WindowCompat.getInsetsController(
+                            activity.window,
+                            activity.window.decorView
+                        ).show(WindowInsetsCompat.Type.systemBars())
+                    }
+                }
             }
         }
 
@@ -537,6 +555,7 @@ data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parc
             horizontalGesturePullAnim = settings.horizontalGesturePullAnim.value,
             horizontalGestureDisableScrolling = settings.horizontalGestureDisableScrolling.value,
             touchZones = touchZones,
+            sessionGeneration = sessionGeneration,
             highlightedReading = settings.highlightedReading.value,
             highlightedReadingThickness = highlightedReadingThickness,
             progress = progress,

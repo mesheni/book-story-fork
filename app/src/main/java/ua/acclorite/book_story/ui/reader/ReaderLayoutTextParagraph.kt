@@ -8,14 +8,20 @@ package ua.acclorite.book_story.ui.reader
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -61,6 +67,7 @@ fun LazyItemScope.ReaderLayoutTextParagraph(
     noteHighlights: List<NoteHighlight>,
     toolbarHidden: Boolean,
     touchZonesEnabled: Boolean,
+    onTouchZoneTap: (Float) -> Unit,
     openTranslator: (ReaderEvent.OnOpenTranslator) -> Unit,
     menuVisibility: (ReaderEvent.OnMenuVisibility) -> Unit
 ) {
@@ -81,6 +88,53 @@ fun LazyItemScope.ReaderLayoutTextParagraph(
         }
     }
 
+    val xInRoot = remember { mutableFloatStateOf(0f) }
+    val currentOnTouchZoneTap = rememberUpdatedState(onTouchZoneTap)
+    val textModifier = when {
+        doubleClickTranslation && toolbarHidden && touchZonesEnabled -> {
+            Modifier
+                .onGloballyPositioned { coordinates ->
+                    xInRoot.floatValue = coordinates.positionInRoot().x
+                }
+                .pointerInput(paragraph.line, touchZonesEnabled, doubleClickTranslation, toolbarHidden) {
+                    detectTapGestures(
+                        onDoubleTap = {
+                            openTranslator(
+                                ReaderEvent.OnOpenTranslator(
+                                    textToTranslate = paragraph.line.text,
+                                    translateWholeParagraph = true
+                                )
+                            )
+                        },
+                        onTap = { offset ->
+                            currentOnTouchZoneTap.value(xInRoot.floatValue + offset.x)
+                        }
+                    )
+                }
+        }
+        doubleClickTranslation && toolbarHidden -> {
+            Modifier.noRippleClickable(
+                onDoubleClick = {
+                    openTranslator(
+                        ReaderEvent.OnOpenTranslator(
+                            textToTranslate = paragraph.line.text,
+                            translateWholeParagraph = true
+                        )
+                    )
+                },
+                onClick = {
+                    menuVisibility(
+                        ReaderEvent.OnMenuVisibility(
+                            show = !showMenu,
+                            saveCheckpoint = true
+                        )
+                    )
+                }
+            )
+        }
+        else -> Modifier
+    }
+
     Column(
         modifier = Modifier
             .animateItem(fadeInSpec = null, fadeOutSpec = null)
@@ -91,28 +145,7 @@ fun LazyItemScope.ReaderLayoutTextParagraph(
     ) {
         StyledText(
             text = styledLine,
-            modifier = Modifier.then(
-                if (doubleClickTranslation && toolbarHidden && !touchZonesEnabled) {
-                    Modifier.noRippleClickable(
-                        onDoubleClick = {
-                            openTranslator(
-                                ReaderEvent.OnOpenTranslator(
-                                    textToTranslate = paragraph.line.text,
-                                    translateWholeParagraph = true
-                                )
-                            )
-                        },
-                        onClick = {
-                            menuVisibility(
-                                ReaderEvent.OnMenuVisibility(
-                                    show = !showMenu,
-                                    saveCheckpoint = true
-                                )
-                            )
-                        }
-                    )
-                } else Modifier
-            ),
+            modifier = textModifier,
             style = TextStyle(
                 fontFamily = fontFamily.font,
                 fontWeight = fontThickness.thickness,

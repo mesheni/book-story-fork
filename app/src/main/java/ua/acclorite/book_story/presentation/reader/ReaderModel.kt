@@ -329,6 +329,10 @@ class ReaderModel @Inject constructor(
                 }
 
                 is ReaderEvent.OnEstimatedMinutesLeft -> {
+                    if (event.bookId != _state.value.book.id) return@launch
+                    if (event.sessionGeneration <= 0 ||
+                        !readerGeneration.isCurrent(event.sessionGeneration)
+                    ) return@launch
                     if (_state.value.book.estimatedMinutesLeft == event.minutes) return@launch
                     _state.update {
                         it.copy(
@@ -336,6 +340,7 @@ class ReaderModel @Inject constructor(
                         )
                     }
                     saveCurrentBook()
+                    LibraryScreen.refreshListChannel.trySend(0)
                 }
 
                 is ReaderEvent.OnShowPdfSearch -> {
@@ -1118,9 +1123,45 @@ class ReaderModel @Inject constructor(
         return generation
     }
 
+    fun isLatestReaderGeneration(generation: Int): Boolean =
+        readerGeneration.isLatest(generation)
+
+    /** Saves the current position before replacing the reader screen with another book. */
+    suspend fun saveBeforeBookSwitch() {
+        pdfPageSaveJob?.cancelAndJoin()
+        val current = _state.value
+        if (current.book.id < 0) return
+        if (current.book.pdfOpenMode != PdfOpenMode.NATIVE_PDF &&
+            current.text.isNotEmpty() &&
+            !current.isLoading &&
+            current.errorMessage == null &&
+            current.listState.layoutInfo.totalItemsCount > 0
+        ) {
+            val index = current.listState.firstVisibleItemIndex
+            val offset = current.listState.firstVisibleItemScrollOffset
+            val progress = calculateProgress(index)
+            _state.update { state ->
+                if (state.book.id != current.book.id ||
+                    state.book.pdfOpenMode != current.book.pdfOpenMode
+                ) state
+                else state.copy(
+                    book = state.book.copy(
+                        progress = progress,
+                        scrollIndex = index,
+                        scrollOffset = offset
+                    )
+                )
+            }
+        }
+        saveCurrentBook()
+        readingSessionTracker.stopReader()
+        LibraryScreen.refreshListChannel.trySend(0)
+        HistoryScreen.refreshListChannel.trySend(0)
+    }
+
     fun clearAsync(generation: Int) {
         if (!readerGeneration.close(generation)) return
-        val invalidatedGeneration = generation + 1
+        val closedGeneration = generation
         textLoadGeneration.incrementAndGet()
         val session = pdfWordSessionId
         val jobs = synchronized(eventStack) { eventStack.toList().also { eventStack.clear() } }
@@ -1139,7 +1180,9 @@ class ReaderModel @Inject constructor(
             readerLifecycleMutex.withLock {
                 jobs.forEach { it.join() }
                 closePdfWordBoxesUseCase(session)
-                if (readerGeneration.isCurrent(invalidatedGeneration)) _state.update { ReaderState() }
+                if (readerGeneration.lastIssued() == closedGeneration) {
+                    _state.update { ReaderState() }
+                }
             }
         }
     }

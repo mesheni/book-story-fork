@@ -9,8 +9,11 @@ package ua.acclorite.book_story.ui.library
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ua.acclorite.book_story.R
@@ -31,7 +34,7 @@ fun LibraryBackHandler(
     val activity = LocalActivity.current
     val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
-    var shouldExit = rememberSaveable { false }
+    var shouldExit by remember { mutableStateOf(false) }
 
     BackHandler {
         if (hasSelectedItems) {

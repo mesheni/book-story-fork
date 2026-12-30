@@ -1,5 +1,12 @@
+/*
+ * Book's Story — free and open-source Material You eBook reader.
+ * Copyright (C) 2024-2026 Acclorite
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 package ua.acclorite.book_story.presentation.reader.model
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,5 +47,27 @@ class ReaderGenerationTest {
         worker.join(2000)
         assertFalse(worker.isAlive)
         assertFalse(published.get())
+    }
+
+    @Test
+    fun tracksLatestSessionAcrossBookSwitch() {
+        val generation = ReaderGeneration()
+        val first = generation.next()
+        assertTrue(generation.isLatest(first))
+
+        val second = generation.next()
+        assertFalse(generation.isLatest(first))
+        assertTrue(generation.isLatest(second))
+        assertTrue(generation.isCurrent(second))
+    }
+
+    @Test
+    fun closingLatestSessionKeepsItLatestForStaleCleanupGuards() {
+        val generation = ReaderGeneration()
+        val only = generation.next()
+        assertTrue(generation.close(only))
+        assertFalse(generation.isCurrent(only))
+        assertTrue(generation.isLatest(only))
+        assertEquals(only, generation.lastIssued())
     }
 }

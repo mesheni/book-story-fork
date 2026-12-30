@@ -25,6 +25,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import ua.acclorite.book_story.domain.model.library.LibrarySmartCollection
 import ua.acclorite.book_story.domain.model.library.filterBySmartCollection
+import ua.acclorite.book_story.domain.model.library.isSmartCollectionAvailable
 import ua.acclorite.book_story.domain.model.search.matchesBookSearch
 import ua.acclorite.book_story.domain.repository.NoteRepository
 import ua.acclorite.book_story.domain.use_case.book.DeleteBookUseCase
@@ -110,6 +111,7 @@ class LibraryModel @Inject constructor(
                             .sorted()
                         val hasReadingEstimates = libraryBooks.any { it.estimatedMinutesLeft != null }
                         val smartCollection = _state.value.activeSmartCollection
+                            ?.takeIf { isSmartCollectionAvailable(it, libraryBooks) }
                         val activeTag = _state.value.selectedTag?.takeIf { it in availableTags }
                         val smartFiltered = if (smartCollection != null) {
                             val noteBookIds = if (smartCollection == LibrarySmartCollection.WITH_NOTES) {
@@ -132,6 +134,7 @@ class LibraryModel @Inject constructor(
                                 allBooks = libraryBooks,
                                 availableTags = availableTags,
                                 hasReadingEstimates = hasReadingEstimates,
+                                activeSmartCollection = smartCollection,
                                 selectedTag = activeTag,
                                 hasSelectedItems = false,
                                 isLoading = false

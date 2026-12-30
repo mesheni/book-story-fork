@@ -48,6 +48,7 @@ fun LazyItemScope.ReaderLayoutText(
     noteHighlights: List<NoteHighlight>,
     toolbarHidden: Boolean,
     touchZonesEnabled: Boolean,
+    onTouchZoneTap: (Float) -> Unit,
     openTranslator: (ReaderEvent.OnOpenTranslator) -> Unit,
     menuVisibility: (ReaderEvent.OnMenuVisibility) -> Unit
 ) {
@@ -102,6 +103,7 @@ fun LazyItemScope.ReaderLayoutText(
                 noteHighlights = noteHighlights,
                 toolbarHidden = toolbarHidden,
                 touchZonesEnabled = touchZonesEnabled,
+                onTouchZoneTap = onTouchZoneTap,
                 openTranslator = openTranslator,
                 menuVisibility = menuVisibility
             )

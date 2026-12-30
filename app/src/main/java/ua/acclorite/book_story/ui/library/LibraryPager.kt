@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import ua.acclorite.book_story.core.helpers.compareByWithOrder
 import ua.acclorite.book_story.domain.model.library.Category
 import ua.acclorite.book_story.domain.model.library.LibraryGrouping
+import ua.acclorite.book_story.domain.model.library.displayProgress
 import ua.acclorite.book_story.domain.model.library.librarySections
 import ua.acclorite.book_story.presentation.library.LibraryEvent
 import ua.acclorite.book_story.presentation.library.model.LibraryLayout
@@ -41,7 +42,7 @@ internal fun buildCategorizedBooks(
             when (librarySortOrder) {
                 LibrarySortOrder.NAME -> book.data.title.trim()
                 LibrarySortOrder.LAST_READ -> book.data.lastOpened
-                LibrarySortOrder.PROGRESS -> book.data.progress
+                LibrarySortOrder.PROGRESS -> book.data.displayProgress()
                 LibrarySortOrder.AUTHOR -> book.data.author.getAsString()
             }
         }

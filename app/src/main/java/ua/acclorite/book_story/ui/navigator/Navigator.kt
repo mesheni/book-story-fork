@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.lifecycle.withCreationCallback
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,7 @@ import ua.acclorite.book_story.presentation.navigator.AppNavigation
 import ua.acclorite.book_story.presentation.navigator.Navigator
 import ua.acclorite.book_story.presentation.navigator.Screen
 import ua.acclorite.book_story.presentation.navigator.StackEvent
+import ua.acclorite.book_story.presentation.reader.ReaderModel
 import ua.acclorite.book_story.presentation.reader.ReaderScreen
 import ua.acclorite.book_story.ui.common.helpers.LocalActivity
 
@@ -53,6 +55,7 @@ fun Navigator(
     content: @Composable (currentScreen: Screen) -> Unit
 ) {
     val navigator = rememberNavigator(initialScreen = initialScreen)
+    val readerModel = hiltViewModel<ReaderModel>()
     val currentScreen = navigator.lastItem.collectAsStateWithLifecycle(
         context = Dispatchers.Main.immediate
     )
@@ -61,15 +64,16 @@ fun Navigator(
     )
 
     CompositionLocalProvider(LocalNavigator provides navigator) {
-        LaunchedEffect(navigator) {
+        LaunchedEffect(navigator, readerModel) {
             AppNavigation.openBookChannel.receiveAsFlow().collect { bookId ->
-                HistoryScreen.insertHistoryChannel.trySend(bookId)
                 val target = ReaderScreen(bookId)
                 if (navigator.lastItem.value is ReaderScreen) {
+                    readerModel.saveBeforeBookSwitch()
                     navigator.replace(target)
                 } else {
                     navigator.push(target)
                 }
+                HistoryScreen.insertHistoryChannel.trySend(bookId)
             }
         }
         AnimatedContent(
