@@ -32,4 +32,20 @@ class ReadingTimeEstimateTest {
         assertEquals(2, estimateReadingTime(text, 0, 2)?.minutes)
         assertEquals(false, estimateReadingTime(text, 0, 2)?.isChapter)
     }
+
+    @Test fun remainingMinutesCountsFromIndexToEndOfBook() {
+        val text = listOf(
+            paragraph("one two"),
+            chapter("Chapter"),
+            paragraph("three four"),
+            paragraph("five six")
+        )
+        assertEquals(3, estimateRemainingMinutes(text, 0, 2))
+        assertEquals(2, estimateRemainingMinutes(text, 2, 2))
+        assertEquals(1, estimateRemainingMinutes(text, 3, 2))
+        assertEquals(1, estimateRemainingMinutes(text, 99, 2))
+        assertNull(estimateRemainingMinutes(emptyList(), 0, 200))
+        assertNull(estimateRemainingMinutes(listOf(chapter("Only chapter")), 0, 200))
+        assertNull(estimateRemainingMinutes(text, 0, 0))
+    }
 }
