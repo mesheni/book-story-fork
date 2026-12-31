@@ -38,12 +38,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ua.acclorite.book_story.R
-import ua.acclorite.book_story.core.helpers.calculateProgress
 import ua.acclorite.book_story.domain.model.home.HomeBlock
 import ua.acclorite.book_story.domain.model.home.continueReadingBook
 import ua.acclorite.book_story.domain.model.home.pickDailyQuote
 import ua.acclorite.book_story.domain.model.library.Book
 import ua.acclorite.book_story.domain.model.library.displayProgress
+import ua.acclorite.book_story.domain.model.library.displayProgressText
 import ua.acclorite.book_story.domain.model.note.Note
 import ua.acclorite.book_story.domain.model.statistics.calculateDailyGoalProgress
 import ua.acclorite.book_story.presentation.home.HomeState
@@ -200,7 +200,7 @@ private fun ContinueReadingBlock(book: Book?, openBook: (Book) -> Unit) {
                     )
                     Spacer(Modifier.height(4.dp))
                     StyledText(
-                        text = "${progress.calculateProgress(1)}%",
+                        text = book.displayProgressText(),
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

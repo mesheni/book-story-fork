@@ -39,7 +39,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ua.acclorite.book_story.R
-import ua.acclorite.book_story.core.helpers.calculateProgress
+import ua.acclorite.book_story.domain.model.library.displayProgress
+import ua.acclorite.book_story.domain.model.library.displayProgressText
 import ua.acclorite.book_story.presentation.library.model.LibraryTitlePosition
 import ua.acclorite.book_story.presentation.library.model.SelectableBook
 import ua.acclorite.book_story.ui.common.components.common.AsyncCoverImage
@@ -66,8 +67,8 @@ fun LibraryGridItem(
     } else Color.Transparent
     val insideFontColor = Color.White.copy(0.85f)
 
-    val progress = rememberSaveable(book.data.progress) {
-        "${book.data.progress.calculateProgress(1)}%"
+    val progress = rememberSaveable(book.data.displayProgress()) {
+        book.data.displayProgressText()
     }
 
     Column(

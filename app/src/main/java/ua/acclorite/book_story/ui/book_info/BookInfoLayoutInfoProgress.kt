@@ -17,8 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import ua.acclorite.book_story.core.helpers.calculateProgress
 import ua.acclorite.book_story.domain.model.library.Book
+import ua.acclorite.book_story.domain.model.library.displayProgress
+import ua.acclorite.book_story.domain.model.library.displayProgressText
 import ua.acclorite.book_story.ui.common.components.common.StyledText
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -26,8 +27,9 @@ import ua.acclorite.book_story.ui.common.components.common.StyledText
 fun BookInfoLayoutInfoProgress(
     book: Book
 ) {
-    val progress = remember(book.progress) {
-        "${book.progress.calculateProgress(1)}%"
+    val progress = book.displayProgress()
+    val progressText = remember(progress) {
+        book.displayProgressText()
     }
 
     Row(
@@ -35,7 +37,7 @@ fun BookInfoLayoutInfoProgress(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         LinearWavyProgressIndicator(
-            progress = { book.progress.coerceIn(0f, 1f) },
+            progress = { progress },
             trackColor = MaterialTheme.colorScheme.secondaryContainer.copy(0.7f),
             modifier = Modifier.weight(1f),
             amplitude = { 0.5f },
@@ -43,7 +45,7 @@ fun BookInfoLayoutInfoProgress(
             waveSpeed = 15.dp
         )
         StyledText(
-            text = progress,
+            text = progressText,
             style = MaterialTheme.typography.bodyMedium.copy(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Medium

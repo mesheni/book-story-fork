@@ -10,6 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import ua.acclorite.book_story.domain.model.library.Book
+import ua.acclorite.book_story.domain.model.library.PdfOpenMode
 import ua.acclorite.book_story.domain.model.note.Note
 
 class HomeSelectionTest {
@@ -55,6 +56,28 @@ class HomeSelectionTest {
         assertEquals(moreStarted, continueReadingBook(listOf(started, untouched, moreStarted)))
         assertNull(continueReadingBook(listOf(untouched)))
         assertNull(continueReadingBook(emptyList()))
+    }
+
+    @Test
+    fun continueReadingUsesNativePdfProgress() {
+        val pdf = Book.default.copy(
+            id = 6,
+            lastOpened = null,
+            pdfOpenMode = PdfOpenMode.NATIVE_PDF,
+            progress = 0f,
+            pdfProgress = 0.5f
+        )
+        val epub = Book.default.copy(id = 7, lastOpened = null, progress = 0.3f)
+        val untouchedPdf = Book.default.copy(
+            id = 8,
+            lastOpened = null,
+            pdfOpenMode = PdfOpenMode.NATIVE_PDF,
+            progress = 0f,
+            pdfProgress = 0f
+        )
+
+        assertEquals(pdf, continueReadingBook(listOf(epub, untouchedPdf, pdf)))
+        assertNull(continueReadingBook(listOf(untouchedPdf)))
     }
 
     @Test

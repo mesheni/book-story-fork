@@ -33,9 +33,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ua.acclorite.book_story.R
-import ua.acclorite.book_story.core.helpers.calculateProgress
 import ua.acclorite.book_story.domain.model.library.Book
 import ua.acclorite.book_story.domain.model.library.displayProgress
+import ua.acclorite.book_story.domain.model.library.displayProgressText
 import ua.acclorite.book_story.domain.model.library.effectiveSeriesOrder
 import ua.acclorite.book_story.domain.model.library.nextSeriesVolume
 import ua.acclorite.book_story.domain.model.library.normalizedSeries
@@ -145,8 +145,9 @@ fun LibraryDetailPane(
 
             Spacer(Modifier.height(16.dp))
             val progress = book.displayProgress()
+            val progressText = book.displayProgressText()
             StyledText(
-                text = "${progress.calculateProgress(1)}%",
+                text = progressText,
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(Modifier.height(16.dp))
@@ -159,7 +160,7 @@ fun LibraryDetailPane(
                     text = if (progress == 0f) stringResource(id = R.string.start_reading)
                     else stringResource(
                         id = R.string.continue_reading_query,
-                        "${progress.calculateProgress(1)}%"
+                        progressText
                     )
                 )
             }

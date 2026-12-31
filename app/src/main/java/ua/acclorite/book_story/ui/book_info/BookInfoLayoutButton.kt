@@ -19,8 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ua.acclorite.book_story.R
-import ua.acclorite.book_story.core.helpers.calculateProgress
 import ua.acclorite.book_story.domain.model.library.Book
+import ua.acclorite.book_story.domain.model.library.displayProgress
+import ua.acclorite.book_story.domain.model.library.displayProgressText
 import ua.acclorite.book_story.presentation.book_info.BookInfoEvent
 import ua.acclorite.book_story.ui.common.components.common.StyledText
 
@@ -32,6 +33,8 @@ fun BookInfoLayoutButton(
     navigateToReader: (BookInfoEvent.OnNavigateToReader) -> Unit,
     navigateToNextVolume: (BookInfoEvent.OnNavigateToNextVolume) -> Unit
 ) {
+    val progress = book.displayProgress()
+
     Column(
         Modifier
             .fillMaxWidth()
@@ -45,10 +48,10 @@ fun BookInfoLayoutButton(
             }
         ) {
             StyledText(
-                text = if (book.progress == 0f) stringResource(id = R.string.start_reading)
+                text = if (progress == 0f) stringResource(id = R.string.start_reading)
                 else stringResource(
                     id = R.string.continue_reading_query,
-                    "${book.progress.calculateProgress(1)}%"
+                    book.displayProgressText()
                 )
             )
         }

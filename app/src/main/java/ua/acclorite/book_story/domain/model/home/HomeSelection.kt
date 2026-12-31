@@ -7,6 +7,7 @@
 package ua.acclorite.book_story.domain.model.home
 
 import ua.acclorite.book_story.domain.model.library.Book
+import ua.acclorite.book_story.domain.model.library.displayProgress
 import ua.acclorite.book_story.domain.model.note.Note
 
 enum class HomeBlock(val id: String) {
@@ -38,8 +39,8 @@ fun continueReadingBook(books: List<Book>): Book? {
         .maxWithOrNull(compareBy<Book> { it.lastOpened }.thenBy { it.id })
     if (byHistory != null) return byHistory
     return books
-        .filter { it.progress > 0f }
-        .maxWithOrNull(compareBy<Book> { it.progress }.thenBy { it.id })
+        .filter { it.displayProgress() > 0f }
+        .maxWithOrNull(compareBy<Book> { it.displayProgress() }.thenBy { it.id })
 }
 
 /** Deterministic daily highlight from the user's own selected texts. */

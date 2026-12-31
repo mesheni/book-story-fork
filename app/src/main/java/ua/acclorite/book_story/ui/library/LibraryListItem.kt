@@ -33,7 +33,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ua.acclorite.book_story.R
-import ua.acclorite.book_story.core.helpers.calculateProgress
+import ua.acclorite.book_story.domain.model.library.displayProgress
+import ua.acclorite.book_story.domain.model.library.displayProgressText
 import ua.acclorite.book_story.presentation.library.model.SelectableBook
 import ua.acclorite.book_story.ui.common.components.common.AsyncCoverImage
 import ua.acclorite.book_story.ui.common.components.common.StyledText
@@ -53,8 +54,8 @@ fun LibraryListItem(
     val fontColor = if (book.selected) MaterialTheme.colorScheme.onSecondaryContainer
     else MaterialTheme.colorScheme.onSurface
 
-    val progress = rememberSaveable(book.data.progress) {
-        "${book.data.progress.calculateProgress(1)}%"
+    val progress = rememberSaveable(book.data.displayProgress()) {
+        book.data.displayProgressText()
     }
 
     Row(

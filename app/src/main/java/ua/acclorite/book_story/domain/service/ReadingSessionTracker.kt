@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ua.acclorite.book_story.domain.model.library.Book
+import ua.acclorite.book_story.domain.model.library.displayProgress
 import ua.acclorite.book_story.domain.model.statistics.ReadingSession
 import ua.acclorite.book_story.domain.repository.ReadingStatisticsRepository
 import java.time.Instant
@@ -236,8 +237,5 @@ class ReadingSessionTracker @Inject constructor(
         dayStarts.clear()
     }
 
-    private fun progressFor(book: Book): Float = when {
-        book.filePath.endsWith(".pdf", true) && book.pdfOpenMode?.name == "NATIVE_PDF" -> book.pdfProgress
-        else -> book.progress
-    }
+    private fun progressFor(book: Book): Float = book.displayProgress()
 }

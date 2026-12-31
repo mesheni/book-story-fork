@@ -15,6 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import ua.acclorite.book_story.core.ui.UIText
 import ua.acclorite.book_story.domain.model.library.Book
+import ua.acclorite.book_story.domain.model.library.PdfOpenMode
 import ua.acclorite.book_story.domain.model.statistics.ReadingSession
 import ua.acclorite.book_story.domain.repository.ReadingStatisticsRepository
 import java.time.LocalDate
@@ -84,6 +85,31 @@ class ReadingSessionTrackerTest {
             clock.advance(stepMillis)
             activity(progress = 0.5f)
         }
+    }
+
+    @Test
+    fun nativePdfSessionStartsFromPdfProgress() = runBlocking {
+        val clock = FakeClock(
+            wall = wallAt(LocalDateTime.of(2026, 12, 26, 12, 0), ZoneId.of("Europe/Moscow")),
+            zone = ZoneId.of("Europe/Moscow")
+        )
+        val repository = FakeReadingStatisticsRepository()
+        val tracker = ReadingSessionTracker(repository, clock, inactiveScope())
+        val pdf = book().copy(
+            filePath = "content://documents/42",
+            pdfOpenMode = PdfOpenMode.NATIVE_PDF,
+            progress = 0f,
+            pdfProgress = 0.25f
+        )
+
+        tracker.startReader(pdf, "PDF", enabled = true)
+        tracker.setForeground(true)
+        clock.advance(60_000L)
+        tracker.stopReader()
+
+        val session = repository.saved.values.single()
+        assertEquals(0.25f, session.startProgress, 0.0001f)
+        assertEquals(0.25f, session.endProgress, 0.0001f)
     }
 
     @Test

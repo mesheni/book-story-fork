@@ -19,9 +19,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ua.acclorite.book_story.R
 import ua.acclorite.book_story.domain.model.library.Book
-import ua.acclorite.book_story.domain.model.library.PdfOpenMode
+import ua.acclorite.book_story.domain.model.library.displayProgressText
 import ua.acclorite.book_story.ui.common.components.common.AsyncCoverImage
-import kotlin.math.roundToInt
 
 @Composable
 fun RecentBooksRow(books: List<Book>, open: (Book) -> Unit) {
@@ -35,8 +34,7 @@ fun RecentBooksRow(books: List<Book>, open: (Book) -> Unit) {
                         book.coverImage?.let { AsyncCoverImage(uri = it, modifier = Modifier.size(width = 42.dp, height = 60.dp), contentDescription = null) }
                         Column {
                             Text(book.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
-                            val progress = if (book.pdfOpenMode == PdfOpenMode.NATIVE_PDF) book.pdfProgress else book.progress
-                            Text("${(progress.coerceIn(0f, 1f) * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall)
+                            Text(book.displayProgressText(0), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
