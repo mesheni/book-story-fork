@@ -24,7 +24,10 @@ class AutoBackupRunnerTest {
     @get:Rule
     val temp = TemporaryFolder()
 
-    private class FakeExportWriter(val fail: Boolean = false) : BackupExportWriter {
+    private class FakeExportWriter(
+        val fail: Boolean = false,
+        val reportMissingCover: Boolean = false
+    ) : BackupExportWriter {
         var includeBooksRequested: Boolean? = null
         var calls = 0
 
@@ -42,7 +45,8 @@ class AutoBackupRunnerTest {
             writeBackupBundle(output, metadata, ids, openBook = { id ->
                 ByteArrayInputStream("book-$id".toByteArray())
             })
-            return BackupExportResult(includeBooks, ids.toSet())
+            val coverIds = if (includeBooks && reportMissingCover) setOf(1L) else emptySet()
+            return BackupExportResult(includeBooks, ids.toSet(), coverIds)
         }
     }
 
@@ -200,6 +204,24 @@ class AutoBackupRunnerTest {
         assertEquals(listOf(BackupErrors.VALIDATION_FAILED), status.failures)
         assertTrue(status.successes.isEmpty())
         assertEquals(emptyList<Any>(), temp.root.listFiles()?.toList().orEmpty())
+    }
+
+    @Test
+    fun missingCoversFailValidationAndKeepOldArchives(): Unit = runBlocking {
+        val folder = FakeFolderStore().apply { addExisting("bookstory-backup-20261225-030000.zip") }
+        val status = FakeStatus()
+
+        val outcome = runner(
+            exporter = FakeExportWriter(reportMissingCover = true),
+            folder = folder,
+            status = status
+        ).run(config, now, ZoneOffset.UTC)
+
+        assertEquals(AutoBackupOutcome.Failure(BackupErrors.VALIDATION_FAILED), outcome)
+        assertEquals(setOf("bookstory-backup-20261225-030000.zip"), folder.names())
+        assertTrue(folder.deleted.isEmpty())
+        assertTrue(status.successes.isEmpty())
+        assertEquals(listOf(BackupErrors.VALIDATION_FAILED), status.failures)
     }
 
     @Test

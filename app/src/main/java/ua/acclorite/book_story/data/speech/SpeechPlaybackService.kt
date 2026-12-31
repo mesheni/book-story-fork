@@ -17,8 +17,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
@@ -55,19 +53,14 @@ class SpeechPlaybackService : Service() {
 
     private lateinit var mediaSession: MediaSession
     private lateinit var notificationManager: NotificationManager
-    private var audioManager: AudioManager? = null
-    private var audioFocusRequest: AudioFocusRequest? = null
     private var noisyReceiver: BroadcastReceiver? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var stateJob: Job? = null
     private var startedForeground = false
-    private var resumeOnFocusGain = false
-    private var lastPlaying = false
 
     override fun onCreate() {
         super.onCreate()
         notificationManager = getSystemService(NotificationManager::class.java)
-        audioManager = getSystemService(AudioManager::class.java)
         createNotificationChannel()
         wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BookStory:TtsPlayback")
@@ -80,12 +73,10 @@ class SpeechPlaybackService : Service() {
                 }
 
                 override fun onPause() {
-                    resumeOnFocusGain = false
                     playbackController.pause()
                 }
 
                 override fun onStop() {
-                    resumeOnFocusGain = false
                     playbackController.stop()
                 }
 
@@ -120,15 +111,9 @@ class SpeechPlaybackService : Service() {
         }
         when (intent?.action) {
             ACTION_TOGGLE -> controller.toggle()
-            ACTION_PAUSE -> {
-                resumeOnFocusGain = false
-                controller.pause()
-            }
+            ACTION_PAUSE -> controller.pause()
             ACTION_RESUME -> controller.resume()
-            ACTION_STOP -> {
-                resumeOnFocusGain = false
-                controller.stop()
-            }
+            ACTION_STOP -> controller.stop()
             ACTION_NEXT_CHAPTER -> controller.nextChapter()
             ACTION_PREVIOUS_CHAPTER -> controller.previousChapter()
             ACTION_START, null -> Unit
@@ -150,7 +135,6 @@ class SpeechPlaybackService : Service() {
             runCatching { unregisterReceiver(receiver) }
         }
         noisyReceiver = null
-        abandonAudioFocus()
         releaseWakeLock()
         runCatching {
             mediaSession.isActive = false
@@ -166,17 +150,9 @@ class SpeechPlaybackService : Service() {
 
     private fun onStateChanged(state: SpeechPlaybackState) {
         updateMediaSession(state)
-        if (state.isPlaying && !lastPlaying) {
-            requestAudioFocus(state)
-        } else if (!state.isPlaying && lastPlaying && !resumeOnFocusGain) {
-            // Keep the focus request alive across a transient loss so the
-            // system later delivers AUDIOFOCUS_GAIN and playback can resume.
-            abandonAudioFocus()
-        }
-        lastPlaying = state.isPlaying
         if (state.isPlaying) acquireWakeLock() else releaseWakeLock()
         if (startedForeground) {
-            if (state.bookId == null && !state.isPlaying) {
+            if (state.bookId == null || state.error != null) {
                 ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 startedForeground = false
                 stopSelf()
@@ -313,7 +289,6 @@ class SpeechPlaybackService : Service() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action != AudioManager.ACTION_AUDIO_BECOMING_NOISY) return
                 if (controller.state.value.isPlaying) {
-                    resumeOnFocusGain = false
                     controller.pause()
                 }
             }
@@ -325,61 +300,6 @@ class SpeechPlaybackService : Service() {
             IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
-    }
-
-    private fun requestAudioFocus(state: SpeechPlaybackState) {
-        val manager = audioManager ?: return
-        if (audioFocusRequest == null) {
-            val attributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                .build()
-            audioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setAudioAttributes(attributes)
-                .setWillPauseWhenDucked(true)
-                .setAcceptsDelayedFocusGain(false)
-                .setOnAudioFocusChangeListener { change ->
-                    serviceScope.launch { onAudioFocusChange(change) }
-                }
-                .build()
-        }
-        val result = runCatching {
-            manager.requestAudioFocus(audioFocusRequest!!)
-        }.getOrDefault(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
-        if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-            resumeOnFocusGain = false
-            if (state.isPlaying) controller.pause()
-        }
-    }
-
-    private fun onAudioFocusChange(change: Int) {
-        when (change) {
-            AudioManager.AUDIOFOCUS_LOSS -> {
-                resumeOnFocusGain = false
-                if (controller.state.value.isPlaying) controller.pause()
-            }
-
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                if (controller.state.value.isPlaying) {
-                    resumeOnFocusGain = true
-                    controller.pause()
-                }
-            }
-
-            AudioManager.AUDIOFOCUS_GAIN -> {
-                if (resumeOnFocusGain) {
-                    resumeOnFocusGain = false
-                    val state = controller.state.value
-                    if (state.bookId != null && !state.isPlaying) controller.resume()
-                }
-            }
-        }
-    }
-
-    private fun abandonAudioFocus() {
-        val manager = audioManager ?: return
-        audioFocusRequest?.let { request -> runCatching { manager.abandonAudioFocusRequest(request) } }
     }
 
     private fun acquireWakeLock() {

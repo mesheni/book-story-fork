@@ -27,6 +27,8 @@ import ua.acclorite.book_story.domain.model.speech.speechProgress
 import ua.acclorite.book_story.domain.model.statistics.ReadingActivity
 import ua.acclorite.book_story.domain.repository.BookRepository
 import ua.acclorite.book_story.domain.service.ReadingSessionTracker
+import ua.acclorite.book_story.domain.service.SpeechAudioFocus
+import ua.acclorite.book_story.domain.service.SpeechAudioFocusChange
 import ua.acclorite.book_story.domain.service.SpeechEngine
 import ua.acclorite.book_story.domain.service.SpeechEngineError
 import ua.acclorite.book_story.domain.service.SpeechEngineListener
@@ -47,10 +49,12 @@ class SpeechPlaybackController @Inject constructor(
     private val bookRepository: BookRepository,
     @ListeningSessionTracker private val listeningTracker: ReadingSessionTracker,
     @SpeechPlaybackScope private val scope: CoroutineScope,
-    private val host: SpeechPlaybackHost
+    private val host: SpeechPlaybackHost,
+    private val audioFocus: SpeechAudioFocus
 ) : SpeechEngineListener {
 
     internal var persistDebounceMillis: Long = 500L
+    internal var hostStopDelayMillis: Long = 3_000L
 
     private val _state = MutableStateFlow(SpeechPlaybackState())
     val state = _state.asStateFlow()
@@ -65,10 +69,17 @@ class SpeechPlaybackController @Inject constructor(
     private var utteranceCounter: Long = 0L
     private var pendingStart: Boolean = false
     private var hostActive: Boolean = false
+    private var focusHeld: Boolean = false
+    private var focusRequested: Boolean = false
+    private var resumeOnFocusGain: Boolean = false
 
     private var persistenceJob: Job? = null
+    private var hostStopJob: Job? = null
     private var sleepTimerJob: Job? = null
+    private var sleepTimerGeneration: Long = 0L
     private var heartbeatJob: Job? = null
+    private val activePersistLock = Any()
+    private val activePersistJobs = mutableSetOf<Job>()
 
     init {
         engine.setListener(this)
@@ -108,6 +119,9 @@ class SpeechPlaybackController @Inject constructor(
         val current = _state.value
         val previousSegment = segments.getOrNull(currentIndex)
         val previousTotal = totalItems
+        val pendingTimer = if (current.bookId == null || current.bookId == book.id) {
+            current.sleepTimer
+        } else SleepTimerState.Off
         flushBookPosition(current.bookId, previousSegment, previousTotal)
         stopInternal()
         _state.value = SpeechPlaybackState(
@@ -117,9 +131,10 @@ class SpeechPlaybackController @Inject constructor(
             isPreparing = true,
             speed = normalizeTtsSpeed(speed),
             voiceName = voiceName,
+            sleepTimer = pendingTimer,
             voices = engine.voices.value
         )
-        host.stop()
+        stopHost()
     }
 
     fun play(
@@ -139,7 +154,9 @@ class SpeechPlaybackController @Inject constructor(
         val previous = _state.value
         val previousSegment = this.segments.getOrNull(currentIndex)
         val previousTotal = this.totalItems
-        val pendingTimer = if (previous.bookId == null) previous.sleepTimer else SleepTimerState.Off
+        val pendingTimer = if (previous.bookId == null || previous.bookId == book.id) {
+            previous.sleepTimer
+        } else SleepTimerState.Off
         flushBookPosition(previous.bookId, previousSegment, previousTotal)
         stopInternal()
 
@@ -166,11 +183,6 @@ class SpeechPlaybackController @Inject constructor(
             voices = engine.voices.value,
             hasChapters = segments.any { it.chapterIndex != null }
         )
-        if (!host.start()) {
-            fail(book.id, book.title, SpeechError.SPEAK_FAILED)
-            return
-        }
-        hostActive = true
         beginListeningSession(book, startNew = true)
         speakCurrent()
         startHeartbeat()
@@ -191,7 +203,7 @@ class SpeechPlaybackController @Inject constructor(
             voiceName = current.voiceName,
             voices = engine.voices.value
         )
-        host.stop()
+        stopHost()
     }
 
     fun clearError() {
@@ -212,6 +224,10 @@ class SpeechPlaybackController @Inject constructor(
     }
 
     fun pause() {
+        pausePlayback(abandonFocus = true)
+    }
+
+    private fun pausePlayback(abandonFocus: Boolean) {
         val state = _state.value
         if (!state.isPlaying && !state.isPreparing) return
         activeUtterance = ""
@@ -220,6 +236,10 @@ class SpeechPlaybackController @Inject constructor(
         cancelSleepTimerJob()
         heartbeatJob?.cancel()
         heartbeatJob = null
+        if (abandonFocus) {
+            abandonFocus()
+            resumeOnFocusGain = false
+        }
         _state.update { it.copy(isPlaying = false, isPreparing = false) }
         flushBookPosition(state.bookId, segments.getOrNull(currentIndex), totalItems)
         scope.launch { listeningTracker.setForeground(false) }
@@ -229,13 +249,6 @@ class SpeechPlaybackController @Inject constructor(
         val state = _state.value
         if (state.bookId == null || state.isPlaying || state.isPreparing) return
         if (segments.isEmpty() || currentIndex !in segments.indices) return
-        if (!hostActive) {
-            if (!host.start()) {
-                _state.update { it.copy(isPlaying = false, isPreparing = false, error = SpeechError.SPEAK_FAILED) }
-                return
-            }
-            hostActive = true
-        }
         _state.update { it.copy(isPlaying = true, error = null) }
         currentBook?.let { beginListeningSession(it, startNew = false) }
         speakCurrent()
@@ -252,7 +265,25 @@ class SpeechPlaybackController @Inject constructor(
             voiceName = state.voiceName,
             voices = engine.voices.value
         )
-        host.stop()
+        stopHost()
+    }
+
+    /**
+     * Stops playback on the controller dispatcher, releases focus and waits
+     * until every in-flight position write finished. Used before restoring a
+     * backup so the old library rows are never overwritten by TTS.
+     */
+    suspend fun stopAndAwait() {
+        scope.launch { stop() }.join()
+        runCatching { listeningTracker.stopReader() }
+        while (true) {
+            val jobs = synchronized(activePersistLock) {
+                activePersistJobs.filterNot { it.isCompleted }
+            }
+            if (jobs.isEmpty()) return
+            jobs.forEach { job -> runCatching { job.join() } }
+            kotlinx.coroutines.yield()
+        }
     }
 
     fun nextChapter() = jumpChapter(forward = true)
@@ -262,9 +293,10 @@ class SpeechPlaybackController @Inject constructor(
     private fun jumpChapter(forward: Boolean) {
         val state = _state.value
         if (state.bookId == null || state.error != null) return
-        val target = nextChapterSegmentIndex(segments, currentIndex, forward) ?: return
+        val currentSegments = segments
+        val target = nextChapterSegmentIndex(currentSegments, currentIndex, forward) ?: return
+        val segment = currentSegments.getOrNull(target) ?: return
         currentIndex = target
-        val segment = segments[target]
         if (state.isPlaying || state.isPreparing) {
             engine.stop()
             activeUtterance = ""
@@ -322,24 +354,31 @@ class SpeechPlaybackController @Inject constructor(
     }
 
     private fun scheduleSleepTimer(remainingMillis: Long) {
+        cancelSleepTimerJob()
         if (remainingMillis <= 0L) {
             _state.update { it.copy(sleepTimer = SleepTimerState.Off) }
-            if (_state.value.isPlaying || _state.value.isPreparing) pause()
+            if (_state.value.isPlaying) pause()
+            else if (_state.value.isPreparing) stop()
             return
         }
         _state.update { it.copy(sleepTimer = SleepTimerState.Timed(remainingMillis)) }
+        val generation = sleepTimerGeneration
         sleepTimerJob = scope.launch {
             var remaining = remainingMillis
             while (remaining > 0L) {
                 val step = remaining.coerceAtMost(1_000L)
                 delay(step)
+                if (generation != sleepTimerGeneration ||
+                    _state.value.sleepTimer !is SleepTimerState.Timed
+                ) return@launch
                 remaining -= step
-                if (_state.value.sleepTimer !is SleepTimerState.Timed) return@launch
                 _state.update { it.copy(sleepTimer = SleepTimerState.Timed(remaining)) }
             }
+            if (generation != sleepTimerGeneration) return@launch
             sleepTimerJob = null
             _state.update { it.copy(sleepTimer = SleepTimerState.Off) }
-            if (_state.value.isPlaying || _state.value.isPreparing) pause()
+            if (_state.value.isPlaying) pause()
+            else if (_state.value.isPreparing) stop()
         }
     }
 
@@ -361,13 +400,15 @@ class SpeechPlaybackController @Inject constructor(
         scope.launch {
             if (utteranceId != activeUtterance || !_state.value.isPlaying) return@launch
             activeUtterance = ""
-            val next = currentIndex + 1
-            if (next !in segments.indices) {
+            val currentSegments = segments
+            val index = currentIndex
+            val next = index + 1
+            if (next !in currentSegments.indices) {
                 stop()
                 return@launch
             }
-            val current = segments.getOrNull(currentIndex)
-            val nextSegment = segments[next]
+            val current = currentSegments.getOrNull(index)
+            val nextSegment = currentSegments[next]
             if (
                 _state.value.sleepTimer is SleepTimerState.EndOfChapter &&
                 nextSegment.chapterIndex != current?.chapterIndex
@@ -417,6 +458,16 @@ class SpeechPlaybackController @Inject constructor(
             )
         }
         scheduleBookPositionPersist(state.bookId, segment, totalItems)
+        if (engine.status.value is SpeechEngineStatus.Ready) {
+            if (!ensureAudioFocus()) {
+                fail(state.bookId ?: return, state.bookTitle, SpeechError.AUDIO_FOCUS_DENIED)
+                return
+            }
+            if (!ensureHostStarted()) {
+                fail(state.bookId ?: return, state.bookTitle, SpeechError.SPEAK_FAILED)
+                return
+            }
+        }
         val accepted = engine.speak(utteranceId, segment.text, state.speed, state.voiceName)
         if (!accepted) {
             when (val status = engine.status.value) {
@@ -442,8 +493,91 @@ class SpeechPlaybackController @Inject constructor(
         }
     }
 
+    private fun ensureHostStarted(): Boolean {
+        hostStopJob?.cancel()
+        hostStopJob = null
+        if (hostActive) return true
+        val started = host.start()
+        if (started) hostActive = true
+        return started
+    }
+
+    /**
+     * Stops the foreground host after a short grace period so a freshly started
+     * service always gets to call startForeground() and can stop itself cleanly.
+     */
+    private fun stopHost() {
+        val wasActive = hostActive
+        hostActive = false
+        hostStopJob?.cancel()
+        hostStopJob = null
+        if (!wasActive) {
+            host.stop()
+            return
+        }
+        hostStopJob = scope.launch {
+            if (hostStopDelayMillis > 0L) delay(hostStopDelayMillis)
+            host.stop()
+        }
+    }
+
+    private fun ensureAudioFocus(): Boolean {
+        if (focusHeld) return true
+        val granted = audioFocus.request { change -> handleAudioFocusChange(change) }
+        if (granted) {
+            focusHeld = true
+            focusRequested = true
+        }
+        return granted
+    }
+
+    private fun abandonFocus() {
+        if (focusRequested) {
+            audioFocus.abandon()
+            focusRequested = false
+        }
+        focusHeld = false
+    }
+
+    private fun handleAudioFocusChange(change: SpeechAudioFocusChange) {
+        scope.launch {
+            when (change) {
+                SpeechAudioFocusChange.LOSS -> {
+                    resumeOnFocusGain = false
+                    abandonFocus()
+                    val state = _state.value
+                    if (state.isPlaying || state.isPreparing) pausePlayback(abandonFocus = false)
+                }
+
+                SpeechAudioFocusChange.LOSS_TRANSIENT,
+                SpeechAudioFocusChange.CAN_DUCK -> {
+                    focusHeld = false
+                    val state = _state.value
+                    if (state.isPlaying || state.isPreparing) {
+                        resumeOnFocusGain = true
+                        pausePlayback(abandonFocus = false)
+                    }
+                }
+
+                SpeechAudioFocusChange.GAIN -> {
+                    if (resumeOnFocusGain) {
+                        resumeOnFocusGain = false
+                        focusHeld = true
+                        focusRequested = true
+                        val state = _state.value
+                        if (state.bookId != null && !state.isPlaying) {
+                            resume()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private fun stopInternal() {
         hostActive = false
+        abandonFocus()
+        resumeOnFocusGain = false
         activeUtterance = ""
         pendingStart = false
         cancelSleepTimerJob()
@@ -502,17 +636,36 @@ class SpeechPlaybackController @Inject constructor(
     ) {
         if (bookId == null || segment == null) return
         persistenceJob?.cancel()
-        persistenceJob = scope.launch {
-            if (persistDebounceMillis > 0L) delay(persistDebounceMillis)
-            persistBookPosition(bookId, segment, totalItems)
-        }
+        persistenceJob = launchPersist(
+            bookId = bookId,
+            segment = segment,
+            totalItems = totalItems,
+            delayMillis = persistDebounceMillis
+        )
     }
 
     private fun flushBookPosition(bookId: Int?, segment: SpeechSegment?, totalItems: Int) {
         if (bookId == null || segment == null) return
         persistenceJob?.cancel()
         persistenceJob = null
-        scope.launch { persistBookPosition(bookId, segment, totalItems) }
+        launchPersist(bookId, segment, totalItems)
+    }
+
+    private fun launchPersist(
+        bookId: Int,
+        segment: SpeechSegment,
+        totalItems: Int,
+        delayMillis: Long = 0L
+    ): Job {
+        val job = scope.launch {
+            if (delayMillis > 0L) delay(delayMillis)
+            persistBookPosition(bookId, segment, totalItems)
+        }
+        synchronized(activePersistLock) { activePersistJobs += job }
+        job.invokeOnCompletion {
+            synchronized(activePersistLock) { activePersistJobs.remove(job) }
+        }
+        return job
     }
 
     private suspend fun persistBookPosition(
@@ -535,6 +688,7 @@ class SpeechPlaybackController @Inject constructor(
     }
 
     private fun cancelSleepTimerJob() {
+        sleepTimerGeneration++
         sleepTimerJob?.cancel()
         sleepTimerJob = null
     }

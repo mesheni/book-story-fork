@@ -22,6 +22,7 @@ import ua.acclorite.book_story.data.backup.resolveExistingCoverFile
 import ua.acclorite.book_story.data.backup.restoreBackupSafely
 import ua.acclorite.book_story.data.backup.validateBackupBundle
 import ua.acclorite.book_story.data.settings.SettingsManager
+import ua.acclorite.book_story.data.speech.SpeechPlaybackController
 import ua.acclorite.book_story.presentation.library.LibraryScreen
 import ua.acclorite.book_story.presentation.history.HistoryScreen
 import java.io.File
@@ -35,7 +36,8 @@ class BackupModel @Inject constructor(
     private val restorer: BackupDatabaseRestorer,
     private val settings: SettingsManager,
     private val exporter: BackupExporter,
-    private val validator: BackupArchiveSnapshotValidator
+    private val validator: BackupArchiveSnapshotValidator,
+    private val speechController: SpeechPlaybackController
 ) : ViewModel() {
     data class PreparedBackup(
         val snapshot: BackupSnapshot,
@@ -59,8 +61,14 @@ class BackupModel @Inject constructor(
                 exporter.export(output, includeBooks)
             }
             val expectedBookIds = if (result.includeBooks) result.bookIds else emptySet()
+            val expectedCoverIds = if (result.includeBooks) result.coverIds else emptySet()
             tempFile.inputStream().buffered().use { input ->
-                validateBackupBundle(input, expectedBookIds, validator::validateSnapshot)
+                validateBackupBundle(
+                    input,
+                    expectedBookIds,
+                    validator::validateSnapshot,
+                    expectedCoverIds
+                )
             }
             val output = app.contentResolver.openOutputStream(uri, "wt") ?: error("Cannot open backup file")
             output.buffered().use { destination ->
@@ -168,6 +176,8 @@ class BackupModel @Inject constructor(
         // Once restoration starts, retain the files even on failure: an
         // unsuccessful rollback must never leave restored rows pointing to deleted files.
         staged = null
+        // TTS must not keep writing positions/sessions into rows that are about to be replaced.
+        speechController.stopAndAwait()
         val coversDirectory = File(app.filesDir, BACKUP_COVERS_DIR)
         val previousSnapshot = runCatching { snapshotReader.read() }.getOrNull()
         val previousCovers = previousSnapshot?.tables?.get("BookEntity").orEmpty().mapNotNull { row ->

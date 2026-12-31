@@ -12,3 +12,12 @@ data class SpeechHighlight(
     val start: Int,
     val end: Int
 )
+
+/** Vertical bounds of the highlighted range, relative to its paragraph composable. */
+internal data class SpeechBounds(
+    val itemIndex: Int,
+    val start: Int,
+    val end: Int,
+    val top: Float,
+    val bottom: Float
+)

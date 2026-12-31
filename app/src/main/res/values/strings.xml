@@ -247,6 +247,7 @@
     <string name="tts_error_no_text">There is no text to read in this book.</string>
     <string name="tts_error_no_pdf_text">This PDF has no text layer to read. Open it as text or use a text-layer PDF.</string>
     <string name="tts_error_speak_failed">Could not play the next sentence.</string>
+    <string name="tts_error_audio_focus">Audio playback is blocked by another app. Try again.</string>
     <string name="tts_open_tts_settings">Text-to-speech settings</string>
     <string name="tts_offline_voice_hint">For offline playback install a voice in system text-to-speech settings.</string>
     <string name="tts_now_playing">Currently playing: %1$s</string>

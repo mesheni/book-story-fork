@@ -58,10 +58,16 @@ class AutoBackupRunner @Inject constructor(
                 exporter.export(output, config.includeBooks)
             }
             val expectedBookIds = if (exportResult.includeBooks) exportResult.bookIds else emptySet()
+            val expectedCoverIds = if (exportResult.includeBooks) exportResult.coverIds else emptySet()
 
             stage = BackupErrors.VALIDATION_FAILED
             temporary.inputStream().buffered().use { input ->
-                validateBackupBundle(input, expectedBookIds, validator::validateSnapshot)
+                validateBackupBundle(
+                    input,
+                    expectedBookIds,
+                    validator::validateSnapshot,
+                    expectedCoverIds
+                )
             }
 
             stage = BackupErrors.WRITE_FAILED
@@ -74,7 +80,12 @@ class AutoBackupRunner @Inject constructor(
 
             stage = BackupErrors.VALIDATION_FAILED
             folders.read(config.folderUri, documentId) { input ->
-                validateBackupBundle(input, expectedBookIds, validator::validateSnapshot)
+                validateBackupBundle(
+                    input,
+                    expectedBookIds,
+                    validator::validateSnapshot,
+                    expectedCoverIds
+                )
             }
 
             stage = BackupErrors.WRITE_FAILED

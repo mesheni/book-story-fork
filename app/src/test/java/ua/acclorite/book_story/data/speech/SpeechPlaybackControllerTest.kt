@@ -34,6 +34,8 @@ import ua.acclorite.book_story.domain.repository.BookRepository
 import ua.acclorite.book_story.domain.repository.ReadingStatisticsRepository
 import ua.acclorite.book_story.domain.service.ReadingClock
 import ua.acclorite.book_story.domain.service.ReadingSessionTracker
+import ua.acclorite.book_story.domain.service.SpeechAudioFocus
+import ua.acclorite.book_story.domain.service.SpeechAudioFocusChange
 import ua.acclorite.book_story.domain.service.SpeechEngine
 import ua.acclorite.book_story.domain.service.SpeechEngineError
 import ua.acclorite.book_story.domain.service.SpeechEngineListener
@@ -98,6 +100,27 @@ class SpeechPlaybackControllerTest {
 
         override fun stop() {
             stops++
+        }
+    }
+
+    private class FakeAudioFocus : SpeechAudioFocus {
+        var requestCount = 0
+        var abandonCount = 0
+        var grant = true
+        var onChange: ((SpeechAudioFocusChange) -> Unit)? = null
+
+        override fun request(onChange: (SpeechAudioFocusChange) -> Unit): Boolean {
+            requestCount++
+            this.onChange = onChange
+            return grant
+        }
+
+        override fun abandon() {
+            abandonCount++
+        }
+
+        fun change(change: SpeechAudioFocusChange) {
+            onChange?.invoke(change)
         }
     }
 
@@ -172,6 +195,7 @@ class SpeechPlaybackControllerTest {
     private class TestEnvironment(
         val engine: FakeEngine = FakeEngine(),
         val host: FakeHost = FakeHost(),
+        val audioFocus: FakeAudioFocus = FakeAudioFocus(),
         val repository: FakeBookRepository = FakeBookRepository(listOf(book())),
         val statistics: FakeStatisticsRepository = FakeStatisticsRepository(),
         val clock: FakeClock = FakeClock(),
@@ -183,8 +207,12 @@ class SpeechPlaybackControllerTest {
             bookRepository = repository,
             listeningTracker = tracker,
             scope = scope,
-            host = host
-        ).also { it.persistDebounceMillis = 0L }
+            host = host,
+            audioFocus = audioFocus
+        ).also {
+            it.persistDebounceMillis = 0L
+            it.hostStopDelayMillis = 0L
+        }
     }
 
     private fun segment(
@@ -334,6 +362,7 @@ class SpeechPlaybackControllerTest {
 
         assertEquals(SpeechError.NO_ENGINE, env.controller.state.value.error)
         assertFalse(env.controller.state.value.isPlaying)
+        assertEquals(0, env.host.starts)
         assertTrue(env.host.stops >= 1)
         assertTrue(env.engine.spoken.isEmpty())
     }
@@ -508,6 +537,110 @@ class SpeechPlaybackControllerTest {
     }
 
     @Test
+    fun audioFocusDeniedDoesNotStartSpeech() {
+        val focus = FakeAudioFocus().apply { grant = false }
+        val env = TestEnvironment(audioFocus = focus)
+
+        env.controller.play(book(), segments(), 0, 5, 1f, "", statisticsEnabled = true)
+
+        assertEquals(SpeechError.AUDIO_FOCUS_DENIED, env.controller.state.value.error)
+        assertFalse(env.controller.state.value.isPlaying)
+        assertTrue(env.engine.spoken.isEmpty())
+    }
+
+    @Test
+    fun transientFocusLossPausesAndGainResumes() {
+        val focus = FakeAudioFocus()
+        val env = TestEnvironment(audioFocus = focus)
+        env.controller.play(book(), segments(), 0, 5, 1f, "", statisticsEnabled = true)
+        assertEquals(1, env.engine.spoken.size)
+
+        focus.change(SpeechAudioFocusChange.LOSS_TRANSIENT)
+
+        assertFalse(env.controller.state.value.isPlaying)
+        assertEquals(0, focus.abandonCount)
+
+        focus.change(SpeechAudioFocusChange.GAIN)
+
+        assertTrue(env.controller.state.value.isPlaying)
+        assertEquals(2, env.engine.spoken.size)
+        env.controller.stop()
+    }
+
+    @Test
+    fun stopAndAwaitStopsPlaybackAndFlushesPosition() = runBlocking {
+        val env = TestEnvironment()
+        env.controller.play(book(), segments(), 1, 5, 1f, "", statisticsEnabled = true)
+
+        env.controller.stopAndAwait()
+
+        assertFalse(env.controller.state.value.isPlaying)
+        assertNull(env.controller.state.value.bookId)
+        assertEquals(2, env.repository.stored.getValue(1).scrollIndex)
+        assertTrue(env.audioFocus.abandonCount >= 1)
+        assertTrue(env.host.stops >= 1)
+    }
+
+    @Test
+    fun changingSleepTimerCancelsPreviousDeadline() = runBlocking {
+        val env = TestEnvironment()
+        env.controller.play(book(), segments(), 0, 5, 1f, "", statisticsEnabled = true)
+        env.controller.pause()
+        env.controller.setSleepTimer(SleepTimerState.Timed(80L))
+        env.controller.resume()
+        env.controller.setSleepTimer(SleepTimerState.Timed(5_000L))
+
+        delay(250L)
+
+        assertTrue(env.controller.state.value.isPlaying)
+        env.controller.stop()
+    }
+
+    @Test
+    fun pdfPreparationKeepsSleepTimerSetBeforePlay() {
+        val env = TestEnvironment()
+        val pdf = pdfBook()
+        env.controller.setSleepTimer(SleepTimerState.Timed(60_000L))
+        env.controller.setPreparing(pdf, 1f, "")
+
+        assertTrue(env.controller.state.value.sleepTimer is SleepTimerState.Timed)
+
+        env.controller.play(
+            pdf,
+            listOf(segment("Страница.", 0, null, pageIndex = 0)),
+            0,
+            4,
+            1f,
+            "",
+            statisticsEnabled = true
+        )
+
+        assertTrue(env.controller.state.value.sleepTimer is SleepTimerState.Timed)
+        env.controller.stop()
+    }
+
+    @Test
+    fun pdfPreparationKeepsSleepTimerSetDuringPreparation() {
+        val env = TestEnvironment()
+        val pdf = pdfBook()
+        env.controller.setPreparing(pdf, 1f, "")
+        env.controller.setSleepTimer(SleepTimerState.Timed(60_000L))
+
+        env.controller.play(
+            pdf,
+            listOf(segment("Страница.", 0, null, pageIndex = 0)),
+            0,
+            4,
+            1f,
+            "",
+            statisticsEnabled = true
+        )
+
+        assertTrue(env.controller.state.value.sleepTimer is SleepTimerState.Timed)
+        env.controller.stop()
+    }
+
+    @Test
     fun speakFailureStopsPlaybackWithError() {
         val env = TestEnvironment()
         env.controller.play(book(), segments(), 0, 5, 1f, "", statisticsEnabled = true)
@@ -524,6 +657,15 @@ class SpeechPlaybackControllerTest {
             title = "Книга",
             author = UIText.StringValue("Автор"),
             filePath = "/books/book.epub",
+            lastOpened = null
+        )
+
+        fun pdfBook() = Book.default.copy(
+            id = 4,
+            title = "PDF",
+            author = UIText.StringValue("Автор"),
+            filePath = "/books/book.pdf",
+            pdfOpenMode = PdfOpenMode.NATIVE_PDF,
             lastOpened = null
         )
     }

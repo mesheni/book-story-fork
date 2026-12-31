@@ -265,9 +265,11 @@ class ReaderModel @Inject constructor(
                         textSearchJob?.cancel()
 
                         val current = _state.value
-                        cancelTtsPreparation()
-                        if (speechController.state.value.bookId == current.book.id) {
-                            speechController.stop()
+                        withContext(Dispatchers.Main.immediate) {
+                            cancelTtsPreparation()
+                            if (speechController.state.value.bookId == current.book.id) {
+                                speechController.stop()
+                            }
                         }
                         val book = if (current.book.pdfOpenMode == PdfOpenMode.TEXT &&
                             current.text.isNotEmpty() && !current.isLoading
@@ -1130,9 +1132,9 @@ class ReaderModel @Inject constructor(
                                 segments = segments,
                                 startSegmentIndex = speechStartIndex(segments, startPage) ?: 0,
                                 totalItems = pages.size.coerceAtLeast(1),
-                                speed = speed,
-                                voiceName = voice,
-                                statisticsEnabled = statisticsEnabled
+                                speed = settingsManager.ttsSpeed.lastValue,
+                                voiceName = settingsManager.ttsVoice.lastValue,
+                                statisticsEnabled = settingsManager.readingStatisticsEnabled.lastValue
                             )
                         }
                     } else {
@@ -1351,7 +1353,8 @@ class ReaderModel @Inject constructor(
             if (!foreground && _state.value.book.id >= 0) {
                 pdfPageSaveJob?.cancelAndJoin()
                 val current = _state.value
-                if (current.book.pdfOpenMode != PdfOpenMode.NATIVE_PDF &&
+                if (!speechActive &&
+                    current.book.pdfOpenMode != PdfOpenMode.NATIVE_PDF &&
                     current.text.isNotEmpty() && !current.isLoading && current.errorMessage == null
                 ) {
                     val index = current.listState.firstVisibleItemIndex

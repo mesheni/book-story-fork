@@ -187,6 +187,38 @@ class BackupArchiveValidatorTest {
     }
 
     @Test
+    fun rejectsMissingOrUnexpectedCoversWhenExactSetExpected(): Unit = runBlocking {
+        val snapshot = validateBackupBundle(
+            input = ByteArrayInputStream(validBundle(covers = listOf(1))),
+            expectedBookIds = setOf(1),
+            validateSnapshot = {},
+            expectedCoverIds = setOf(1)
+        )
+        assertEquals(1, snapshot.tables.getValue("BookEntity").size)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                validateBackupBundle(
+                    input = ByteArrayInputStream(validBundle(covers = emptyList())),
+                    expectedBookIds = setOf(1),
+                    validateSnapshot = {},
+                    expectedCoverIds = setOf(1)
+                )
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                validateBackupBundle(
+                    input = ByteArrayInputStream(validBundle(covers = listOf(1))),
+                    expectedBookIds = setOf(1),
+                    validateSnapshot = {},
+                    expectedCoverIds = emptySet()
+                )
+            }
+        }
+    }
+
+    @Test
     fun propagatesSnapshotValidatorFailure(): Unit = runBlocking {
         assertThrows(IllegalStateException::class.java) {
             runBlocking {

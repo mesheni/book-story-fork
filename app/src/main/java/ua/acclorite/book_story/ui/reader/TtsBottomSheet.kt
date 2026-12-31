@@ -179,6 +179,7 @@ fun TtsBottomSheet(
                     SpeechError.NO_TEXT -> R.string.tts_error_no_text
                     SpeechError.NO_PDF_TEXT -> R.string.tts_error_no_pdf_text
                     SpeechError.SPEAK_FAILED -> R.string.tts_error_speak_failed
+                    SpeechError.AUDIO_FOCUS_DENIED -> R.string.tts_error_audio_focus
                 }
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,

@@ -13,7 +13,8 @@ enum class SpeechError {
     NO_VOICES,
     NO_TEXT,
     NO_PDF_TEXT,
-    SPEAK_FAILED
+    SPEAK_FAILED,
+    AUDIO_FOCUS_DENIED
 }
 
 data class SpeechPlaybackState(

@@ -18,7 +18,8 @@ import javax.inject.Singleton
 
 data class BackupExportResult(
     val includeBooks: Boolean,
-    val bookIds: Set<Long>
+    val bookIds: Set<Long>,
+    val coverIds: Set<Long> = emptySet()
 )
 
 /** Shared backup writer used by both manual export and periodic automatic backups. */
@@ -69,6 +70,10 @@ class BackupExporter @Inject constructor(
                 coverIds = covers.keys.sorted(),
                 openCover = { id -> covers.getValue(id).inputStream() }
             )
-            BackupExportResult(includeBooks = includeBooks, bookIds = ids.toSet())
+            BackupExportResult(
+                includeBooks = includeBooks,
+                bookIds = ids.toSet(),
+                coverIds = covers.keys.toSet()
+            )
         }
 }

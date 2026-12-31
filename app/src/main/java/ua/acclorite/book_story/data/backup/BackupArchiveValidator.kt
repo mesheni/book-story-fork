@@ -18,7 +18,8 @@ import java.util.zip.ZipInputStream
 suspend fun validateBackupBundle(
     input: InputStream,
     expectedBookIds: Set<Long>?,
-    validateSnapshot: suspend (BackupSnapshot) -> Unit
+    validateSnapshot: suspend (BackupSnapshot) -> Unit,
+    expectedCoverIds: Set<Long>? = null
 ): BackupSnapshot {
     var metadataBytes: ByteArray? = null
     val seenBooks = mutableSetOf<Long>()
@@ -88,6 +89,9 @@ suspend fun validateBackupBundle(
     require(seenCovers.all { it in bookIdsInMetadata }) { "Archive has covers missing from metadata" }
     if (expectedBookIds != null) {
         require(seenBooks == expectedBookIds) { "Archive book entries do not match" }
+    }
+    if (expectedCoverIds != null) {
+        require(seenCovers == expectedCoverIds) { "Archive cover entries do not match" }
     }
 
     validateSnapshot(snapshot)

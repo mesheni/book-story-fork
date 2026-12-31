@@ -14,9 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,6 +29,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -67,12 +72,26 @@ fun LazyItemScope.ReaderLayoutTextParagraph(
     highlightedReadingThickness: FontWeight,
     noteHighlights: List<NoteHighlight>,
     speechHighlight: SpeechHighlight?,
+    onSpeechHighlightLayout: (SpeechHighlight, Float, Float) -> Unit,
     toolbarHidden: Boolean,
     touchZonesEnabled: Boolean,
     onTouchZoneTap: (Float) -> Unit,
     openTranslator: (ReaderEvent.OnOpenTranslator) -> Unit,
     menuVisibility: (ReaderEvent.OnMenuVisibility) -> Unit
 ) {
+    var speechLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+    LaunchedEffect(speechHighlight, speechLayoutResult) {
+        val highlight = speechHighlight ?: return@LaunchedEffect
+        val layout = speechLayoutResult ?: return@LaunchedEffect
+        val lineLength = paragraph.line.length
+        if (lineLength <= 0 || highlight.start >= lineLength) return@LaunchedEffect
+        val start = highlight.start.coerceAtLeast(0)
+        val endExclusive = highlight.end.coerceIn(start + 1, lineLength)
+        val top = layout.getBoundingBox(start).top
+        val bottom = layout.getBoundingBox(endExclusive - 1).bottom
+        onSpeechHighlightLayout(highlight, top, bottom)
+    }
+
     val speechHighlightColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f)
     val styledLine = remember(paragraph.line, noteHighlights, speechHighlight, speechHighlightColor) {
         if (noteHighlights.isEmpty() && speechHighlight == null) {
@@ -169,7 +188,8 @@ fun LazyItemScope.ReaderLayoutTextParagraph(
                 lineBreak = LineBreak.Paragraph
             ),
             highlightText = highlightedReading,
-            highlightThickness = highlightedReadingThickness
+            highlightThickness = highlightedReadingThickness,
+            onTextLayout = { speechLayoutResult = it }
         )
     }
 }

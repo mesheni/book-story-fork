@@ -201,6 +201,7 @@
 <string name="tts_error_no_text">В этой книге нет текста для озвучивания.</string>
 <string name="tts_error_no_pdf_text">В этом PDF нет текстового слоя для озвучивания. Откройте его как текст или используйте PDF с текстовым слоем.</string>
 <string name="tts_error_speak_failed">Не удалось воспроизвести следующую фразу.</string>
+<string name="tts_error_audio_focus">Воспроизведение звука заблокировано другим приложением. Попробуйте ещё раз.</string>
 <string name="tts_open_tts_settings">Настройки синтеза речи</string>
 <string name="tts_offline_voice_hint">Для офлайн-озвучивания установите голос в системных настройках синтеза речи.</string>
 <string name="tts_now_playing">Сейчас озвучивается: %1$s</string>

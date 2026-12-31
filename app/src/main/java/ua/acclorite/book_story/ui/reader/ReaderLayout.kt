@@ -12,6 +12,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Column
@@ -25,10 +26,13 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -36,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -64,6 +69,8 @@ import ua.acclorite.book_story.ui.common.helpers.showToast
 import ua.acclorite.book_story.ui.reader.model.FontWithName
 import ua.acclorite.book_story.ui.theme.model.HorizontalAlignment
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
@@ -125,6 +132,7 @@ fun ReaderLayout(
 ) {
     val activity = LocalActivity.current
     val view = LocalView.current
+    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val showMenuState = rememberUpdatedState(showMenu)
 
@@ -177,12 +185,39 @@ fun ReaderLayout(
     }
     val noteHighlights = directHighlights ?: resolvedPdfHighlights
 
-    LaunchedEffect(speechHighlight?.itemIndex, speechAutoScroll) {
-        val itemIndex = speechHighlight?.itemIndex ?: return@LaunchedEffect
+    var speechBounds by remember { mutableStateOf<SpeechBounds?>(null) }
+
+    LaunchedEffect(speechHighlight, speechAutoScroll) {
+        val highlight = speechHighlight ?: return@LaunchedEffect
         if (!speechAutoScroll || listState.isScrollInProgress) return@LaunchedEffect
-        val visible = listState.layoutInfo.visibleItemsInfo.any { it.index == itemIndex }
+        val visible = listState.layoutInfo.visibleItemsInfo.any { it.index == highlight.itemIndex }
         if (!visible) {
-            listState.animateScrollToItem(itemIndex)
+            listState.animateScrollToItem(highlight.itemIndex)
+        }
+        if (listState.isScrollInProgress) return@LaunchedEffect
+        val (itemInfo, bounds) = snapshotFlow {
+            val bounds = speechBounds?.takeIf {
+                it.itemIndex == highlight.itemIndex &&
+                        it.start == highlight.start &&
+                        it.end == highlight.end
+            } ?: return@snapshotFlow null
+            val item = listState.layoutInfo.visibleItemsInfo
+                .firstOrNull { it.index == highlight.itemIndex } ?: return@snapshotFlow null
+            item to bounds
+        }.filterNotNull().first()
+        val layoutInfo = listState.layoutInfo
+        val margin = with(density) { 24.dp.toPx() }
+        val top = itemInfo.offset + bounds.top
+        val bottom = itemInfo.offset + bounds.bottom
+        val viewportTop = layoutInfo.viewportStartOffset + margin
+        val viewportBottom = layoutInfo.viewportEndOffset - margin
+        val delta = when {
+            bottom > viewportBottom -> bottom - viewportBottom
+            top < viewportTop -> top - viewportTop
+            else -> 0f
+        }
+        if (delta != 0f && !listState.isScrollInProgress) {
+            listState.animateScrollBy(delta)
         }
     }
 
@@ -312,6 +347,15 @@ fun ReaderLayout(
                                     highlightedReadingThickness = highlightedReadingThickness,
                                     noteHighlights = noteHighlights[index].orEmpty(),
                                     speechHighlight = speechHighlight?.takeIf { it.itemIndex == index },
+                                    onSpeechHighlightLayout = { highlight, top, bottom ->
+                                        speechBounds = SpeechBounds(
+                                            itemIndex = highlight.itemIndex,
+                                            start = highlight.start,
+                                            end = highlight.end,
+                                            top = top,
+                                            bottom = bottom
+                                        )
+                                    },
                                     toolbarHidden = toolbarHidden,
                                     touchZonesEnabled = touchZones.enabled,
                                     onTouchZoneTap = { rootX ->
