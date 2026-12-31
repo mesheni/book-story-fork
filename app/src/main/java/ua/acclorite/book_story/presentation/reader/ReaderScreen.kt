@@ -504,9 +504,7 @@ data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parc
                         it.itemIndex in state.value.text.indices
             }
             ?.let { SpeechHighlight(it.itemIndex, it.start, it.end) }
-        val speechAutoScroll = speechForBook &&
-                currentSpeech.isPlaying &&
-                speechSegment?.pageIndex == null
+        val speechAutoScroll = speechForBook && speechSegment?.pageIndex == null
 
         ReaderContent(
             book = state.value.book,
@@ -654,6 +652,7 @@ data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parc
                 onSetSpeed = { screenModel.onEvent(ReaderEvent.OnTtsSetSpeed(it)) },
                 onSetVoice = { screenModel.onEvent(ReaderEvent.OnTtsSetVoice(it)) },
                 onSetSleepTimer = { screenModel.onEvent(ReaderEvent.OnTtsSetSleepTimer(it)) },
+                onRefreshEngine = { screenModel.onEvent(ReaderEvent.OnTtsRefreshEngine) },
                 onDismiss = { screenModel.onEvent(ReaderEvent.OnDismissTtsSheet) }
             )
         }

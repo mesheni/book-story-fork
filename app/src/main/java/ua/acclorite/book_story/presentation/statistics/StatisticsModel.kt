@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ua.acclorite.book_story.data.di.ListeningSessionTracker
 import ua.acclorite.book_story.domain.service.ReadingSessionTracker
 import ua.acclorite.book_story.domain.use_case.statistics.ExportReadingStatisticsUseCase
 import ua.acclorite.book_story.domain.use_case.statistics.GetActivityCalendarUseCase
@@ -32,6 +33,7 @@ class StatisticsModel @Inject constructor(
     private val getActivityCalendar: GetActivityCalendarUseCase,
     private val exportStatistics: ExportReadingStatisticsUseCase,
     private val readingSessionTracker: ReadingSessionTracker,
+    @ListeningSessionTracker private val listeningSessionTracker: ReadingSessionTracker,
     private val application: Application
 ) : ViewModel() {
     private val _state = MutableStateFlow(StatisticsState())
@@ -69,7 +71,10 @@ class StatisticsModel @Inject constructor(
     }
 
     fun updateCollectionEnabled(enabled: Boolean) {
-        viewModelScope.launch { readingSessionTracker.setEnabled(enabled) }
+        viewModelScope.launch {
+            readingSessionTracker.setEnabled(enabled)
+            listeningSessionTracker.setEnabled(enabled)
+        }
     }
 
     fun dismissClear() {
@@ -78,7 +83,10 @@ class StatisticsModel @Inject constructor(
 
     fun confirmClear() {
         viewModelScope.launch {
-            val result = runCatching { readingSessionTracker.clearStatistics() }
+            val result = runCatching {
+                readingSessionTracker.clearStatistics()
+                listeningSessionTracker.clearStatistics()
+            }
             _state.update { it.copy(showClearDialog = false) }
             if (result.isSuccess) refresh()
         }

@@ -21,6 +21,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import ua.acclorite.book_story.data.backup.BackupScheduler
+import ua.acclorite.book_story.data.di.ListeningSessionTracker
 import ua.acclorite.book_story.data.settings.SettingsManager
 import ua.acclorite.book_story.domain.model.reader.ColorPreset
 import ua.acclorite.book_story.domain.use_case.category.AddCategoryUseCase
@@ -57,6 +58,7 @@ class SettingsModel @Inject constructor(
     private val updateCategoriesOrderUseCase: UpdateCategoriesOrderUseCase,
     private val deleteCategoryUseCase: DeleteCategoryUseCase,
     private val readingSessionTracker: ReadingSessionTracker,
+    @ListeningSessionTracker private val listeningSessionTracker: ReadingSessionTracker,
     private val settings: SettingsManager,
     private val backupScheduler: BackupScheduler
 ) : ViewModel() {
@@ -75,7 +77,9 @@ class SettingsModel @Inject constructor(
     private var colorPresetJob: Job? = null
 
     suspend fun refreshAfterRestore() {
-        readingSessionTracker.setEnabled(settings.readingStatisticsEnabled.lastValue)
+        val statisticsEnabled = settings.readingStatisticsEnabled.lastValue
+        readingSessionTracker.setEnabled(statisticsEnabled)
+        listeningSessionTracker.setEnabled(statisticsEnabled)
         backupScheduler.sync()
         val presets = getColorPresetsUseCase()
         val categories = getCategoriesUseCase()
@@ -117,6 +121,7 @@ class SettingsModel @Inject constructor(
             when (event) {
                 is SettingsEvent.OnUpdateReadingStatistics -> {
                     readingSessionTracker.setEnabled(event.enabled)
+                    listeningSessionTracker.setEnabled(event.enabled)
                 }
 
                 is SettingsEvent.OnUpdateLanguage -> {

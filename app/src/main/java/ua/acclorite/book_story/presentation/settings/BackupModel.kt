@@ -18,6 +18,7 @@ import ua.acclorite.book_story.data.backup.decodeBackupMetadata
 import ua.acclorite.book_story.data.backup.BackupSnapshot
 import ua.acclorite.book_story.data.backup.readBackupBundle
 import ua.acclorite.book_story.data.backup.BackupValue
+import ua.acclorite.book_story.data.backup.resolveExistingCoverFile
 import ua.acclorite.book_story.data.backup.restoreBackupSafely
 import ua.acclorite.book_story.data.backup.validateBackupBundle
 import ua.acclorite.book_story.data.settings.SettingsManager
@@ -167,11 +168,26 @@ class BackupModel @Inject constructor(
         // Once restoration starts, retain the files even on failure: an
         // unsuccessful rollback must never leave restored rows pointing to deleted files.
         staged = null
+        val coversDirectory = File(app.filesDir, BACKUP_COVERS_DIR)
+        val previousSnapshot = runCatching { snapshotReader.read() }.getOrNull()
+        val previousCovers = previousSnapshot?.tables?.get("BookEntity").orEmpty().mapNotNull { row ->
+            resolveExistingCoverFile((row["image"] as? BackupValue.Text)?.value, coversDirectory)
+        }
         try {
             restoreBackupSafely(prepared.snapshot, snapshotReader::read, settings::validateRestorePreferences, restorer::restore, settings::restorePreferences)
         } catch (error: Throwable) {
-            prepared.createdCovers.forEach { it.delete() }
+            // Delete fresh covers only when rollback completed; otherwise restored
+            // rows may still reference them.
+            if (error.suppressed.isEmpty()) prepared.createdCovers.forEach { it.delete() }
             throw error
+        }
+        val keptCovers = prepared.snapshot.tables["BookEntity"].orEmpty().mapNotNull { row ->
+            resolveExistingCoverFile((row["image"] as? BackupValue.Text)?.value, coversDirectory)
+                ?.canonicalFile
+        }.toSet()
+        previousCovers.forEach { oldCover ->
+            val canonical = runCatching { oldCover.canonicalFile }.getOrNull() ?: return@forEach
+            if (canonical !in keptCovers) runCatching { oldCover.delete() }
         }
         if (prepared.bookCount == 0) prepared.directory.deleteRecursively()
         LibraryScreen.refreshListChannel.trySend(0)

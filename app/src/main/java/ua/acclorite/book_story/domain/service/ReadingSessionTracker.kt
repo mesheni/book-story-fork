@@ -89,7 +89,7 @@ class ReadingSessionTracker @Inject constructor(
         this.enabled = enabled
         this.activity = activity
         readerReady = true
-        readerStarted = enabled
+        readerStarted = enabled && foreground
         startProgress = progressFor(book)
         endProgress = startProgress
         sessionId = UUID.randomUUID().toString()

@@ -114,6 +114,25 @@ class ReadingSessionTrackerTest {
     }
 
     @Test
+    fun startReaderInBackgroundDoesNotCountTimeUntilForeground() = runBlocking {
+        val clock = FakeClock(
+            wall = wallAt(LocalDateTime.of(2026, 12, 26, 12, 0), ZoneId.of("Europe/Moscow")),
+            zone = ZoneId.of("Europe/Moscow")
+        )
+        val repository = FakeReadingStatisticsRepository()
+        val tracker = ReadingSessionTracker(repository, clock, inactiveScope())
+
+        tracker.startReader(book(), "EPUB", enabled = true)
+        clock.advance(60_000L)
+        tracker.setForeground(true)
+        tracker.readFor(clock, minutes = 1)
+        tracker.stopReader()
+
+        val session = repository.saved.values.single()
+        assertEquals(60_000L, session.durationMillis)
+    }
+
+    @Test
     fun switchingActivityStartsASeparateSession() = runBlocking {
         val clock = FakeClock(
             wall = wallAt(LocalDateTime.of(2026, 12, 26, 12, 0), ZoneId.of("Europe/Moscow")),

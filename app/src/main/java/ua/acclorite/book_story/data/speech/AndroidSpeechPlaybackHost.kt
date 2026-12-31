@@ -19,10 +19,13 @@ class AndroidSpeechPlaybackHost @Inject constructor(
     @ApplicationContext private val context: Context
 ) : SpeechPlaybackHost {
 
-    override fun start() {
+    override fun start(): Boolean {
         val intent = Intent(context, SpeechPlaybackService::class.java)
             .setAction(SpeechPlaybackService.ACTION_START)
-        ContextCompat.startForegroundService(context, intent)
+        return runCatching {
+            ContextCompat.startForegroundService(context, intent)
+            true
+        }.getOrDefault(false)
     }
 
     override fun stop() {

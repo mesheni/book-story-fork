@@ -168,7 +168,9 @@ class SpeechPlaybackService : Service() {
         updateMediaSession(state)
         if (state.isPlaying && !lastPlaying) {
             requestAudioFocus(state)
-        } else if (!state.isPlaying && lastPlaying) {
+        } else if (!state.isPlaying && lastPlaying && !resumeOnFocusGain) {
+            // Keep the focus request alive across a transient loss so the
+            // system later delivers AUDIOFOCUS_GAIN and playback can resume.
             abandonAudioFocus()
         }
         lastPlaying = state.isPlaying

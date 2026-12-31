@@ -107,6 +107,8 @@ class AndroidSpeechEngine @Inject constructor(
                     engine.voices?.firstOrNull { it.name == voiceName }
                 }.getOrNull()
                 if (voice != null) runCatching { engine.voice = voice }
+            } else {
+                runCatching { engine.defaultVoice?.let { engine.voice = it } }
             }
             engine.setSpeechRate(normalizedRate)
             val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
@@ -123,7 +125,18 @@ class AndroidSpeechEngine @Inject constructor(
 
     override fun refreshVoices() {
         mainHandler.post {
-            if (!initialized || unavailable) return@post
+            if (unavailable || _status.value is SpeechEngineStatus.Unavailable) {
+                // Retry after the user installs/enables a voice in system settings.
+                runCatching { tts?.shutdown() }
+                tts = null
+                initialized = false
+                unavailable = false
+                _voices.value = emptyList()
+                _status.value = SpeechEngineStatus.Initializing
+                initialize()
+                return@post
+            }
+            if (!initialized) return@post
             refreshVoicesInternal()
             if (_status.value is SpeechEngineStatus.Ready && _voices.value.isEmpty()) {
                 _status.value = SpeechEngineStatus.Unavailable(SpeechEngineError.NO_VOICES)

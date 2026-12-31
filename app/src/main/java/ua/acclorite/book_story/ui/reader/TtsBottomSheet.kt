@@ -53,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -89,6 +90,7 @@ fun TtsBottomSheet(
     onSetSpeed: (Float) -> Unit,
     onSetVoice: (String) -> Unit,
     onSetSleepTimer: (SleepTimerState) -> Unit,
+    onRefreshEngine: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -96,12 +98,17 @@ fun TtsBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showVoiceDialog by remember { mutableStateOf(false) }
 
+    LaunchedEffect(Unit) {
+        onRefreshEngine()
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
 
-    fun startOrToggle() {
+    fun startOrToggle(isPlaying: Boolean) {
         if (
+            !isPlaying &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
                 context,
@@ -212,7 +219,7 @@ fun TtsBottomSheet(
                 }
                 Spacer(Modifier.width(12.dp))
                 FilledIconButton(
-                    onClick = { startOrToggle() },
+                    onClick = { startOrToggle(isPlayingThisBook) },
                     modifier = Modifier.size(56.dp)
                 ) {
                     Icon(

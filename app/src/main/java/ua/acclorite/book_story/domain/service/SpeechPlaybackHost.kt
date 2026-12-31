@@ -8,6 +8,7 @@ package ua.acclorite.book_story.domain.service
 
 /** Starts/stops the foreground playback host that owns the notification and media session. */
 interface SpeechPlaybackHost {
-    fun start()
+    /** Returns false when the system refused to start the foreground service. */
+    fun start(): Boolean
     fun stop()
 }

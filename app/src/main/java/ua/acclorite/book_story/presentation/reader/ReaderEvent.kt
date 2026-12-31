@@ -200,4 +200,6 @@ sealed class ReaderEvent {
     data class OnTtsSetSleepTimer(val timer: SleepTimerState) : ReaderEvent()
 
     data object OnTtsClearError : ReaderEvent()
+
+    data object OnTtsRefreshEngine : ReaderEvent()
 }

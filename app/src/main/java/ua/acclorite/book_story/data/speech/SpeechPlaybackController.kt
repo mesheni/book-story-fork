@@ -17,7 +17,6 @@ import kotlinx.coroutines.launch
 import ua.acclorite.book_story.data.di.ListeningSessionTracker
 import ua.acclorite.book_story.data.di.SpeechPlaybackScope
 import ua.acclorite.book_story.domain.model.library.Book
-import ua.acclorite.book_story.domain.model.library.PdfOpenMode
 import ua.acclorite.book_story.domain.model.speech.SleepTimerState
 import ua.acclorite.book_story.domain.model.speech.SpeechError
 import ua.acclorite.book_story.domain.model.speech.SpeechPlaybackState
@@ -65,6 +64,7 @@ class SpeechPlaybackController @Inject constructor(
     private var activeUtterance: String = ""
     private var utteranceCounter: Long = 0L
     private var pendingStart: Boolean = false
+    private var hostActive: Boolean = false
 
     private var persistenceJob: Job? = null
     private var sleepTimerJob: Job? = null
@@ -98,6 +98,10 @@ class SpeechPlaybackController @Inject constructor(
                 _state.update { it.copy(voices = voices) }
             }
         }
+    }
+
+    fun refreshEngine() {
+        engine.refreshVoices()
     }
 
     fun setPreparing(book: Book, speed: Float, voiceName: String) {
@@ -135,6 +139,7 @@ class SpeechPlaybackController @Inject constructor(
         val previous = _state.value
         val previousSegment = this.segments.getOrNull(currentIndex)
         val previousTotal = this.totalItems
+        val pendingTimer = if (previous.bookId == null) previous.sleepTimer else SleepTimerState.Off
         flushBookPosition(previous.bookId, previousSegment, previousTotal)
         stopInternal()
 
@@ -156,15 +161,20 @@ class SpeechPlaybackController @Inject constructor(
             totalItems = this.totalItems,
             speed = normalizeTtsSpeed(speed),
             voiceName = voiceName,
-            sleepTimer = SleepTimerState.Off,
+            sleepTimer = pendingTimer,
             error = null,
             voices = engine.voices.value,
             hasChapters = segments.any { it.chapterIndex != null }
         )
-        host.start()
-        beginListeningSession(book)
+        if (!host.start()) {
+            fail(book.id, book.title, SpeechError.SPEAK_FAILED)
+            return
+        }
+        hostActive = true
+        beginListeningSession(book, startNew = true)
         speakCurrent()
         startHeartbeat()
+        resumeSleepTimerIfNeeded()
     }
 
     fun fail(bookId: Int, bookTitle: String, error: SpeechError) {
@@ -210,7 +220,7 @@ class SpeechPlaybackController @Inject constructor(
         cancelSleepTimerJob()
         heartbeatJob?.cancel()
         heartbeatJob = null
-        _state.update { it.copy(isPlaying = false, isPreparing = false, sleepTimer = SleepTimerState.Off) }
+        _state.update { it.copy(isPlaying = false, isPreparing = false) }
         flushBookPosition(state.bookId, segments.getOrNull(currentIndex), totalItems)
         scope.launch { listeningTracker.setForeground(false) }
     }
@@ -219,11 +229,18 @@ class SpeechPlaybackController @Inject constructor(
         val state = _state.value
         if (state.bookId == null || state.isPlaying || state.isPreparing) return
         if (segments.isEmpty() || currentIndex !in segments.indices) return
+        if (!hostActive) {
+            if (!host.start()) {
+                _state.update { it.copy(isPlaying = false, isPreparing = false, error = SpeechError.SPEAK_FAILED) }
+                return
+            }
+            hostActive = true
+        }
         _state.update { it.copy(isPlaying = true, error = null) }
-        host.start()
-        currentBook?.let(::beginListeningSession)
+        currentBook?.let { beginListeningSession(it, startNew = false) }
         speakCurrent()
         startHeartbeat()
+        resumeSleepTimerIfNeeded()
     }
 
     fun stop() {
@@ -300,27 +317,36 @@ class SpeechPlaybackController @Inject constructor(
                 _state.update { it.copy(sleepTimer = SleepTimerState.EndOfChapter) }
             }
 
-            is SleepTimerState.Timed -> {
-                if (timer.remainingMillis <= 0L) {
-                    _state.update { it.copy(sleepTimer = SleepTimerState.Off) }
-                    if (_state.value.isPlaying || _state.value.isPreparing) pause()
-                    return
-                }
-                _state.update { it.copy(sleepTimer = SleepTimerState.Timed(timer.remainingMillis)) }
-                sleepTimerJob = scope.launch {
-                    var remaining = timer.remainingMillis
-                    while (remaining > 0L) {
-                        val step = remaining.coerceAtMost(1_000L)
-                        delay(step)
-                        remaining -= step
-                        if (_state.value.sleepTimer !is SleepTimerState.Timed) return@launch
-                        _state.update { it.copy(sleepTimer = SleepTimerState.Timed(remaining)) }
-                    }
-                    sleepTimerJob = null
-                    _state.update { it.copy(sleepTimer = SleepTimerState.Off) }
-                    if (_state.value.isPlaying || _state.value.isPreparing) pause()
-                }
+            is SleepTimerState.Timed -> scheduleSleepTimer(timer.remainingMillis)
+        }
+    }
+
+    private fun scheduleSleepTimer(remainingMillis: Long) {
+        if (remainingMillis <= 0L) {
+            _state.update { it.copy(sleepTimer = SleepTimerState.Off) }
+            if (_state.value.isPlaying || _state.value.isPreparing) pause()
+            return
+        }
+        _state.update { it.copy(sleepTimer = SleepTimerState.Timed(remainingMillis)) }
+        sleepTimerJob = scope.launch {
+            var remaining = remainingMillis
+            while (remaining > 0L) {
+                val step = remaining.coerceAtMost(1_000L)
+                delay(step)
+                remaining -= step
+                if (_state.value.sleepTimer !is SleepTimerState.Timed) return@launch
+                _state.update { it.copy(sleepTimer = SleepTimerState.Timed(remaining)) }
             }
+            sleepTimerJob = null
+            _state.update { it.copy(sleepTimer = SleepTimerState.Off) }
+            if (_state.value.isPlaying || _state.value.isPreparing) pause()
+        }
+    }
+
+    private fun resumeSleepTimerIfNeeded() {
+        when (val timer = _state.value.sleepTimer) {
+            SleepTimerState.Off, SleepTimerState.EndOfChapter -> Unit
+            is SleepTimerState.Timed -> scheduleSleepTimer(timer.remainingMillis)
         }
     }
 
@@ -417,6 +443,7 @@ class SpeechPlaybackController @Inject constructor(
     }
 
     private fun stopInternal() {
+        hostActive = false
         activeUtterance = ""
         pendingStart = false
         cancelSleepTimerJob()
@@ -433,14 +460,16 @@ class SpeechPlaybackController @Inject constructor(
         statisticsEnabled = true
     }
 
-    private fun beginListeningSession(book: Book) {
+    private fun beginListeningSession(book: Book, startNew: Boolean) {
         scope.launch {
-            listeningTracker.startReader(
-                book = book,
-                format = bookFormat(book),
-                enabled = statisticsEnabled,
-                activity = ReadingActivity.LISTENING
-            )
+            if (startNew) {
+                listeningTracker.startReader(
+                    book = book,
+                    format = bookFormat(book),
+                    enabled = statisticsEnabled,
+                    activity = ReadingActivity.LISTENING
+                )
+            }
             listeningTracker.setForeground(true)
             listeningTracker.activity(currentProgress())
         }
@@ -493,7 +522,7 @@ class SpeechPlaybackController @Inject constructor(
     ) {
         val book = bookRepository.getBook(bookId).getOrNull() ?: return
         val progress = speechProgress(segment.itemIndex, totalItems)
-        val updated = if (segment.pageIndex != null && book.pdfOpenMode == PdfOpenMode.NATIVE_PDF) {
+        val updated = if (segment.pageIndex != null) {
             book.copy(pdfPage = segment.pageIndex, pdfProgress = progress)
         } else {
             book.copy(scrollIndex = segment.itemIndex, scrollOffset = 0, progress = progress)

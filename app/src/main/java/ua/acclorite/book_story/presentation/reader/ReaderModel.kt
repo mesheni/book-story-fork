@@ -171,6 +171,8 @@ class ReaderModel @Inject constructor(
     private var bookmarksJob: Job? = null
     private var textSearchJob: Job? = null
     private var textLoadJob: Job? = null
+    private var ttsPrepareJob: Job? = null
+    private val ttsPrepareGeneration = AtomicInteger(0)
     private val textLoadGeneration = AtomicInteger(0)
     private var pdfWordSessionId = UUID.randomUUID().toString()
     private val pdfSearchGeneration = AtomicInteger(0)
@@ -263,6 +265,7 @@ class ReaderModel @Inject constructor(
                         textSearchJob?.cancel()
 
                         val current = _state.value
+                        cancelTtsPreparation()
                         if (speechController.state.value.bookId == current.book.id) {
                             speechController.stop()
                         }
@@ -624,6 +627,7 @@ class ReaderModel @Inject constructor(
 
                 is ReaderEvent.OnLeave -> {
                     val leavingSession = pdfWordSessionId
+                    cancelTtsPreparation()
                     textLoadGeneration.incrementAndGet()
                     textLoadJob?.cancelAndJoin()
                     pdfSearchGeneration.incrementAndGet()
@@ -647,9 +651,10 @@ class ReaderModel @Inject constructor(
                         _state.value.text.isNotEmpty() &&
                         _state.value.errorMessage == null
                     ) {
-                        val speechMatchesBook =
-                            speechController.state.value.bookId == _state.value.book.id &&
-                                    speechController.state.value.error == null
+                        val currentSpeech = speechController.state.value
+                        val speechMatchesBook = currentSpeech.error == null &&
+                                currentSpeech.bookId == _state.value.book.id &&
+                                (currentSpeech.isPlaying || currentSpeech.isPreparing)
                         if (!speechMatchesBook) {
                             _state.update {
                                 it.copy(
@@ -1090,14 +1095,30 @@ class ReaderModel @Inject constructor(
                         else if (!speech.isPreparing) speechController.resume()
                         return@launch
                     }
+                    speechController.refreshEngine()
                     val speed = settingsManager.ttsSpeed.lastValue
                     val voice = settingsManager.ttsVoice.lastValue
                     val statisticsEnabled = settingsManager.readingStatisticsEnabled.lastValue
                     if (book.pdfOpenMode == PdfOpenMode.NATIVE_PDF) {
+                        ttsPrepareJob?.cancel()
+                        val prepareGeneration = ttsPrepareGeneration.incrementAndGet()
                         speechController.setPreparing(book, speed, voice)
-                        viewModelScope.launch loadPdf@{
+                        ttsPrepareJob = viewModelScope.launch loadPdf@{
                             val pages = getPdfPageTextsUseCase(book.id).getOrNull().orEmpty()
-                            if (_state.value.book.id != book.id) return@loadPdf
+                            if (prepareGeneration != ttsPrepareGeneration.get()) return@loadPdf
+                            ttsPrepareJob = null
+                            if (_state.value.book.id != book.id) {
+                                val speechNow = speechController.state.value
+                                if (speechNow.bookId == book.id && speechNow.isPreparing) {
+                                    speechController.stop()
+                                }
+                                return@loadPdf
+                            }
+                            val speechNow = speechController.state.value
+                            if (speechNow.bookId != book.id ||
+                                !speechNow.isPreparing ||
+                                speechNow.error != null
+                            ) return@loadPdf
                             val segments = buildPdfSpeechSegments(pages)
                             if (segments.isEmpty()) {
                                 speechController.fail(book.id, book.title, SpeechError.NO_PDF_TEXT)
@@ -1136,7 +1157,12 @@ class ReaderModel @Inject constructor(
                     }
                 }
 
-                is ReaderEvent.OnTtsStop -> speechController.stop()
+                is ReaderEvent.OnTtsStop -> {
+                    cancelTtsPreparation()
+                    speechController.stop()
+                }
+
+                is ReaderEvent.OnTtsRefreshEngine -> speechController.refreshEngine()
 
                 is ReaderEvent.OnTtsNextChapter -> speechController.nextChapter()
 
@@ -1188,6 +1214,7 @@ class ReaderModel @Inject constructor(
     }
 
     fun init(bookId: Int): Int {
+        cancelTtsPreparation()
         val generation = readerGeneration.next()
         viewModelScope.launch {
             val book = getBookUseCase(bookId)
@@ -1287,6 +1314,7 @@ class ReaderModel @Inject constructor(
     fun clearAsync(generation: Int) {
         if (!readerGeneration.close(generation)) return
         val closedGeneration = generation
+        cancelTtsPreparation()
         textLoadGeneration.incrementAndGet()
         val session = pdfWordSessionId
         val jobs = synchronized(eventStack) { eventStack.toList().also { eventStack.clear() } }
@@ -1313,7 +1341,10 @@ class ReaderModel @Inject constructor(
     }
 
     fun setReadingForeground(foreground: Boolean) {
-        if (!foreground) resetPaceTracking()
+        if (!foreground) {
+            resetPaceTracking()
+            cancelTtsPreparation()
+        }
         viewModelScope.launch {
             readerForeground = foreground
             refreshReadingTrackerForeground()
@@ -1345,20 +1376,31 @@ class ReaderModel @Inject constructor(
     }
 
     fun onReaderDisposed() {
+        cancelTtsPreparation()
         viewModelScope.launch { readingSessionTracker.stopReader() }
     }
 
-    private suspend fun syncWithSpeech(speech: SpeechPlaybackState) {
-        val active = speech.error == null && (speech.isPlaying || speech.isPreparing)
-        speechActive = active
-        refreshReadingTrackerForeground()
+    private fun cancelTtsPreparation() {
+        ttsPrepareGeneration.incrementAndGet()
+        ttsPrepareJob?.cancel()
+        ttsPrepareJob = null
+        val speech = speechController.state.value
+        if (speech.isPreparing && !speech.isPlaying) {
+            speechController.stop()
+        }
+    }
 
+    private suspend fun syncWithSpeech(speech: SpeechPlaybackState) {
         val current = _state.value
         val matchesBook = speech.bookId != null &&
                 speech.bookId == current.book.id &&
                 speech.error == null
+        val activeForBook = matchesBook && (speech.isPlaying || speech.isPreparing)
+        speechActive = activeForBook
+        refreshReadingTrackerForeground()
+
         val segment = speech.currentSegment
-        if (!matchesBook || segment == null || current.isLoading || current.errorMessage != null) {
+        if (!activeForBook || segment == null || current.isLoading || current.errorMessage != null) {
             return
         }
 
@@ -1401,6 +1443,7 @@ class ReaderModel @Inject constructor(
     }
 
     suspend fun clear() {
+        cancelTtsPreparation()
         val oldPdfSession = pdfWordSessionId
         val jobs = synchronized(eventStack) { eventStack.toList().also { eventStack.clear() } }
         jobs.forEach { it.cancel() }

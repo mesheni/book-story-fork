@@ -90,8 +90,10 @@ class SpeechPlaybackControllerTest {
     private class FakeHost : SpeechPlaybackHost {
         var starts = 0
         var stops = 0
-        override fun start() {
+        var startResult = true
+        override fun start(): Boolean {
             starts++
+            return startResult
         }
 
         override fun stop() {
@@ -424,6 +426,85 @@ class SpeechPlaybackControllerTest {
         assertEquals(1, pdfRepository.stored.getValue(2).pdfPage)
         assertEquals(speechProgress(1, 4), pdfRepository.stored.getValue(2).pdfProgress, 0.0001f)
         assertEquals(0f, pdfRepository.stored.getValue(2).progress, 0.0001f)
+    }
+
+    @Test
+    fun hostStartFailureReportsErrorInsteadOfCrashing() {
+        val host = FakeHost().apply { startResult = false }
+        val env = TestEnvironment(host = host)
+
+        env.controller.play(book(), segments(), 0, 5, 1f, "", statisticsEnabled = true)
+
+        assertEquals(SpeechError.SPEAK_FAILED, env.controller.state.value.error)
+        assertFalse(env.controller.state.value.isPlaying)
+        assertTrue(env.engine.spoken.isEmpty())
+    }
+
+    @Test
+    fun sleepTimerSurvivesPauseAndResume() = runBlocking {
+        val env = TestEnvironment()
+        env.controller.play(book(), segments(), 0, 5, 1f, "", statisticsEnabled = true)
+        env.controller.setSleepTimer(SleepTimerState.Timed(200L))
+        env.controller.pause()
+
+        assertTrue(env.controller.state.value.sleepTimer is SleepTimerState.Timed)
+
+        env.controller.resume()
+        withTimeout(1_500L) {
+            while (env.controller.state.value.isPlaying) delay(10L)
+        }
+        assertFalse(env.controller.state.value.isPlaying)
+        assertEquals(SleepTimerState.Off, env.controller.state.value.sleepTimer)
+    }
+
+    @Test
+    fun sleepTimerChosenBeforePlayIsKept() = runBlocking {
+        val env = TestEnvironment()
+        env.controller.setSleepTimer(SleepTimerState.Timed(120L))
+
+        env.controller.play(book(), segments(), 0, 5, 1f, "", statisticsEnabled = true)
+        assertTrue(env.controller.state.value.sleepTimer is SleepTimerState.Timed)
+
+        withTimeout(1_000L) {
+            while (env.controller.state.value.isPlaying) delay(10L)
+        }
+        assertFalse(env.controller.state.value.isPlaying)
+        assertEquals(SleepTimerState.Off, env.controller.state.value.sleepTimer)
+    }
+
+    @Test
+    fun pdfPagesPersistPdfFieldsEvenInTemporaryNativeMode() {
+        val pdf = Book.default.copy(
+            id = 3,
+            title = "PDF",
+            author = UIText.StringValue("Автор"),
+            filePath = "/books/book.pdf",
+            pdfOpenMode = PdfOpenMode.TEXT,
+            pdfPage = 0,
+            pdfProgress = 0f,
+            scrollIndex = 0,
+            scrollOffset = 0,
+            progress = 0f,
+            lastOpened = null,
+            categories = emptyList()
+        )
+        val repository = FakeBookRepository(listOf(pdf))
+        val env = TestEnvironment(repository = repository)
+
+        env.controller.play(
+            book = pdf,
+            segments = listOf(segment("Страница.", 2, null, pageIndex = 2)),
+            startSegmentIndex = 0,
+            totalItems = 4,
+            speed = 1f,
+            voiceName = "",
+            statisticsEnabled = true
+        )
+
+        assertEquals(2, repository.stored.getValue(3).pdfPage)
+        assertEquals(speechProgress(2, 4), repository.stored.getValue(3).pdfProgress, 0.0001f)
+        assertEquals(0, repository.stored.getValue(3).scrollIndex)
+        assertEquals(0f, repository.stored.getValue(3).progress, 0.0001f)
     }
 
     @Test
