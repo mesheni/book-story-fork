@@ -37,6 +37,10 @@ import javax.inject.Singleton
 @Retention(AnnotationRetention.BINARY)
 annotation class ListeningSessionTracker
 
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class SpeechPlaybackScope
+
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
@@ -65,6 +69,12 @@ object AppModule {
     @ReadingSessionTrackerScope
     fun provideReadingSessionTrackerScope(): CoroutineScope =
         CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Provides
+    @Singleton
+    @SpeechPlaybackScope
+    fun provideSpeechPlaybackScope(): CoroutineScope =
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     @Provides
     @Singleton
