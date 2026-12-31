@@ -127,10 +127,79 @@ class BookMigrationTest {
             )
         )
 
+        val v25 = schemaJson(25)
+        assertEquals(25, v25.getValue("version").jsonPrimitive.int)
+        val sessionFields = v25.getValue("entities").jsonArray
+            .map { it.jsonObject }
+            .first { it.getValue("tableName").jsonPrimitive.content == "ReadingSessionEntity" }
+            .getValue("fields").jsonArray
+            .map { it.jsonObject }
+        val activityField = sessionFields.first { it.getValue("columnName").jsonPrimitive.content == "activity" }
+        assertEquals("TEXT", activityField.getValue("affinity").jsonPrimitive.content)
+        assertTrue(activityField["notNull"]?.jsonPrimitive?.content != "true")
+
         val migrations = DatabaseHelper.MANUAL_MIGRATIONS
         assertTrue(migrations.any { it.startVersion == 21 && it.endVersion == 22 })
         assertTrue(migrations.any { it.startVersion == 22 && it.endVersion == 23 })
         assertTrue(migrations.any { it.startVersion == 23 && it.endVersion == 24 })
+        assertTrue(migrations.any { it.startVersion == 24 && it.endVersion == 25 })
+    }
+
+    @Test
+    fun migration24To25AddsNullableActivityAndPreservesSessions() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ReadingSessionEntity` (
+                        `sessionId` TEXT NOT NULL,
+                        `dayEpoch` INTEGER NOT NULL,
+                        `bookId` INTEGER,
+                        `bookTitle` TEXT NOT NULL,
+                        `startedAt` INTEGER NOT NULL,
+                        `durationMillis` INTEGER NOT NULL,
+                        `format` TEXT NOT NULL,
+                        `startProgress` REAL NOT NULL,
+                        `endProgress` REAL NOT NULL,
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                statement.execute(
+                    """
+                    INSERT INTO ReadingSessionEntity
+                        (sessionId, dayEpoch, bookId, bookTitle, startedAt, durationMillis,
+                         format, startProgress, endProgress)
+                    VALUES
+                        ('s1', 20000, 1, 'Книга', 1700000000000, 90000, 'EPUB', 0.1, 0.2)
+                    """.trimIndent()
+                )
+            }
+
+            DatabaseHelper.applyMigration24To25 { sql ->
+                connection.createStatement().use { it.execute(sql) }
+            }
+
+            connection.createStatement().use { statement ->
+                statement.executeQuery(
+                    "SELECT sessionId, bookTitle, format, durationMillis, activity FROM ReadingSessionEntity WHERE sessionId = 's1'"
+                ).use { cursor ->
+                    assertTrue(cursor.next())
+                    assertEquals("Книга", cursor.getString("bookTitle"))
+                    assertEquals("EPUB", cursor.getString("format"))
+                    assertEquals(90_000L, cursor.getLong("durationMillis"))
+                    assertNull(cursor.getString("activity"))
+                    assertFalse(cursor.next())
+                }
+
+                statement.execute("UPDATE ReadingSessionEntity SET activity = 'LISTENING' WHERE sessionId = 's1'")
+                statement.executeQuery("SELECT activity FROM ReadingSessionEntity WHERE sessionId = 's1'")
+                    .use { cursor ->
+                        assertTrue(cursor.next())
+                        assertEquals("LISTENING", cursor.getString("activity"))
+                    }
+            }
+        }
     }
 
     @Test

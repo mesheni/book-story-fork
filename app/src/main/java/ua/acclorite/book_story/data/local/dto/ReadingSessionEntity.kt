@@ -6,6 +6,7 @@
 
 package ua.acclorite.book_story.data.local.dto
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -24,5 +25,6 @@ data class ReadingSessionEntity(
     val durationMillis: Long,
     val format: String,
     val startProgress: Float,
-    val endProgress: Float
+    val endProgress: Float,
+    @ColumnInfo(defaultValue = "NULL") val activity: String? = null
 )

@@ -15,5 +15,6 @@ data class ReadingSession(
     val durationMillis: Long,
     val format: String,
     val startProgress: Float,
-    val endProgress: Float
+    val endProgress: Float,
+    val activity: ReadingActivity = ReadingActivity.READING
 )

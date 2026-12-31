@@ -17,7 +17,9 @@ data class BookReadingStatistics(
     val title: String,
     val durationMillis: Long,
     val sessionCount: Int,
-    val progress: Float
+    val progress: Float,
+    val readingDurationMillis: Long,
+    val listeningDurationMillis: Long
 )
 
 data class StatisticsSummary(
@@ -28,5 +30,9 @@ data class StatisticsSummary(
     val streakDays: Int,
     val days: List<DailyReadingStatistics>,
     val books: List<BookReadingStatistics>,
-    val sessions: List<ReadingSession>
+    val sessions: List<ReadingSession>,
+    val todayReadingMillis: Long = 0L,
+    val todayListeningMillis: Long = 0L,
+    val weekReadingMillis: Long = 0L,
+    val weekListeningMillis: Long = 0L
 )

@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ua.acclorite.book_story.domain.model.library.Book
 import ua.acclorite.book_story.domain.model.library.displayProgress
+import ua.acclorite.book_story.domain.model.statistics.ReadingActivity
 import ua.acclorite.book_story.domain.model.statistics.ReadingSession
 import ua.acclorite.book_story.domain.repository.ReadingStatisticsRepository
 import java.time.Instant
@@ -40,6 +41,7 @@ class ReadingSessionTracker @Inject constructor(
     private var book: Book? = null
     private var sessionId: String? = null
     private var format = ""
+    private var activity = ReadingActivity.READING
     private var startProgress = 0f
     private var endProgress = 0f
     private var foreground = false
@@ -62,9 +64,14 @@ class ReadingSessionTracker @Inject constructor(
         }
     }
 
-    suspend fun startReader(book: Book, format: String, enabled: Boolean) = mutex.withLock {
+    suspend fun startReader(
+        book: Book,
+        format: String,
+        enabled: Boolean,
+        activity: ReadingActivity = ReadingActivity.READING
+    ) = mutex.withLock {
         val previousEnabled = this.enabled
-        if (this.book?.id == book.id && sessionId != null) {
+        if (this.book?.id == book.id && sessionId != null && this.activity == activity) {
             if (!enabled && this.enabled) {
                 checkpointLocked()
                 readerStarted = false
@@ -80,6 +87,7 @@ class ReadingSessionTracker @Inject constructor(
         this.book = book
         this.format = format
         this.enabled = enabled
+        this.activity = activity
         readerReady = true
         readerStarted = enabled
         startProgress = progressFor(book)
@@ -190,7 +198,8 @@ class ReadingSessionTracker @Inject constructor(
                         durationMillis = dayDuration,
                         format = format,
                         startProgress = startProgress,
-                        endProgress = endProgress
+                        endProgress = endProgress,
+                        activity = activity
                     )
                 )
             }
@@ -227,6 +236,7 @@ class ReadingSessionTracker @Inject constructor(
         readerStarted = false
         sessionId = null
         format = ""
+        activity = ReadingActivity.READING
         startProgress = 0f
         endProgress = 0f
         lastActivityElapsed = 0L

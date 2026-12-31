@@ -16,6 +16,7 @@ import org.junit.Test
 import ua.acclorite.book_story.core.ui.UIText
 import ua.acclorite.book_story.domain.model.library.Book
 import ua.acclorite.book_story.domain.model.library.PdfOpenMode
+import ua.acclorite.book_story.domain.model.statistics.ReadingActivity
 import ua.acclorite.book_story.domain.model.statistics.ReadingSession
 import ua.acclorite.book_story.domain.repository.ReadingStatisticsRepository
 import java.time.LocalDate
@@ -110,6 +111,31 @@ class ReadingSessionTrackerTest {
         val session = repository.saved.values.single()
         assertEquals(0.25f, session.startProgress, 0.0001f)
         assertEquals(0.25f, session.endProgress, 0.0001f)
+    }
+
+    @Test
+    fun switchingActivityStartsASeparateSession() = runBlocking {
+        val clock = FakeClock(
+            wall = wallAt(LocalDateTime.of(2026, 12, 26, 12, 0), ZoneId.of("Europe/Moscow")),
+            zone = ZoneId.of("Europe/Moscow")
+        )
+        val repository = FakeReadingStatisticsRepository()
+        val tracker = ReadingSessionTracker(repository, clock, inactiveScope())
+
+        tracker.startReader(book(), "EPUB", enabled = true)
+        tracker.setForeground(true)
+        tracker.readFor(clock, minutes = 2)
+
+        tracker.startReader(book(), "EPUB", enabled = true, activity = ReadingActivity.LISTENING)
+        tracker.readFor(clock, minutes = 3)
+        tracker.stopReader()
+
+        val byActivity = repository.saved.values.groupBy { it.activity }
+        assertEquals(setOf(ReadingActivity.READING, ReadingActivity.LISTENING), byActivity.keys)
+        assertEquals(120_000L, byActivity.getValue(ReadingActivity.READING).sumOf { it.durationMillis })
+        assertEquals(180_000L, byActivity.getValue(ReadingActivity.LISTENING).sumOf { it.durationMillis })
+        val ids = byActivity.mapValues { (_, rows) -> rows.map { it.sessionId }.distinct().single() }
+        assertTrue(ids.getValue(ReadingActivity.READING) != ids.getValue(ReadingActivity.LISTENING))
     }
 
     @Test

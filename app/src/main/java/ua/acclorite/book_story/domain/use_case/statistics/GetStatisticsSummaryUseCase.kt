@@ -7,6 +7,7 @@
 package ua.acclorite.book_story.domain.use_case.statistics
 
 import ua.acclorite.book_story.domain.model.statistics.BookReadingStatistics
+import ua.acclorite.book_story.domain.model.statistics.ReadingActivity
 import ua.acclorite.book_story.domain.model.statistics.StatisticsSummary
 import ua.acclorite.book_story.domain.model.statistics.dailyStatistics
 import ua.acclorite.book_story.domain.repository.ReadingStatisticsRepository
@@ -43,10 +44,18 @@ class GetStatisticsSummaryUseCase @Inject constructor(
                     title = key.second,
                     durationMillis = records.sumOf { it.durationMillis },
                     sessionCount = records.map { it.sessionId }.distinct().size,
-                    progress = records.maxOf { it.endProgress }
+                    progress = records.maxOf { it.endProgress },
+                    readingDurationMillis = records
+                        .filter { it.activity == ReadingActivity.READING }
+                        .sumOf { it.durationMillis },
+                    listeningDurationMillis = records
+                        .filter { it.activity == ReadingActivity.LISTENING }
+                        .sumOf { it.durationMillis }
                 )
             }
             .sortedByDescending { it.durationMillis }
+
+        val todayRecords = allRecords.filter { it.dayEpoch == todayEpoch }
 
         return StatisticsSummary(
             todayMillis = todayStatistics.durationMillis,
@@ -56,7 +65,19 @@ class GetStatisticsSummaryUseCase @Inject constructor(
             streakDays = streak,
             days = days,
             books = books,
-            sessions = allRecords
+            sessions = allRecords,
+            todayReadingMillis = todayRecords
+                .filter { it.activity == ReadingActivity.READING }
+                .sumOf { it.durationMillis },
+            todayListeningMillis = todayRecords
+                .filter { it.activity == ReadingActivity.LISTENING }
+                .sumOf { it.durationMillis },
+            weekReadingMillis = sessions
+                .filter { it.activity == ReadingActivity.READING }
+                .sumOf { it.durationMillis },
+            weekListeningMillis = sessions
+                .filter { it.activity == ReadingActivity.LISTENING }
+                .sumOf { it.durationMillis }
         )
     }
 }

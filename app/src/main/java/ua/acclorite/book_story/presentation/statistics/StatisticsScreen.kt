@@ -103,6 +103,16 @@ object StatisticsScreen : Screen, Parcelable {
                                 Text(stringResource(R.string.statistics_today), style = MaterialTheme.typography.titleMedium)
                                 Text(formatDuration(summary.todayMillis), style = MaterialTheme.typography.headlineMedium)
                                 Text(stringResource(R.string.statistics_sessions, summary.todaySessions))
+                                if (summary.todayListeningMillis > 0L) {
+                                    Text(
+                                        stringResource(
+                                            R.string.statistics_reading_and_listening,
+                                            formatDuration(summary.todayReadingMillis),
+                                            formatDuration(summary.todayListeningMillis)
+                                        ),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
                                 val goalProgress = calculateDailyGoalProgress(
                                     summary.todayMillis,
                                     settings.dailyReadingGoalMinutes.value
@@ -134,6 +144,16 @@ object StatisticsScreen : Screen, Parcelable {
                                 Text(stringResource(R.string.statistics_week), style = MaterialTheme.typography.titleMedium)
                                 Text(formatDuration(summary.weekMillis), style = MaterialTheme.typography.headlineSmall)
                                 Text(stringResource(R.string.statistics_sessions, summary.weekSessions))
+                                if (summary.weekListeningMillis > 0L) {
+                                    Text(
+                                        stringResource(
+                                            R.string.statistics_reading_and_listening,
+                                            formatDuration(summary.weekReadingMillis),
+                                            formatDuration(summary.weekListeningMillis)
+                                        ),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
                                 val barColor = MaterialTheme.colorScheme.primary
                                 Spacer(Modifier.height(12.dp))
                                 Canvas(Modifier.fillMaxWidth().height(110.dp)) {
@@ -188,6 +208,16 @@ object StatisticsScreen : Screen, Parcelable {
                             Column(Modifier.padding(16.dp)) {
                                 Text(book.title, style = MaterialTheme.typography.titleMedium)
                                 Text(formatDuration(book.durationMillis))
+                                if (book.listeningDurationMillis > 0L) {
+                                    Text(
+                                        stringResource(
+                                            R.string.statistics_reading_and_listening,
+                                            formatDuration(book.readingDurationMillis),
+                                            formatDuration(book.listeningDurationMillis)
+                                        ),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
                                 Text(stringResource(R.string.statistics_sessions, book.sessionCount))
                                 Text(stringResource(R.string.statistics_progress, (book.progress * 100).toInt()))
                             }

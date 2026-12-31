@@ -36,7 +36,7 @@ import java.io.File
         NoteEntity::class,
         BookmarkEntity::class
     ],
-    version = 24,
+    version = 25,
     autoMigrations = [
         AutoMigration(1, 2),
         AutoMigration(2, 3),
@@ -401,6 +401,20 @@ object DatabaseHelper {
         }
     }
 
+    /**
+     * Marks how a reading session was spent (reading or listening). Nullable so
+     * rows from older backups without this column remain valid.
+     */
+    fun applyMigration24To25(execSql: (String) -> Unit) {
+        execSql("ALTER TABLE ReadingSessionEntity ADD COLUMN activity TEXT DEFAULT NULL")
+    }
+
+    val MANUAL_MIGRATION_24_25 = object : Migration(24, 25) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            applyMigration24To25(database::execSQL)
+        }
+    }
+
     val MANUAL_MIGRATIONS: Array<Migration>
         get() = arrayOf(
             MANUAL_MIGRATION_2_3, // creates LanguageHistoryEntity table(if does not exist)
@@ -416,6 +430,7 @@ object DatabaseHelper {
             MANUAL_MIGRATION_20_21, // reading bookmarks
             MANUAL_MIGRATION_21_22, // content hash and FB2.ZIP archive entry
             MANUAL_MIGRATION_22_23, // index contentHash for exact duplicate lookup
-            MANUAL_MIGRATION_23_24 // series, tags and remaining reading estimate
+            MANUAL_MIGRATION_23_24, // series, tags and remaining reading estimate
+            MANUAL_MIGRATION_24_25 // reading vs listening session activity
         )
 }

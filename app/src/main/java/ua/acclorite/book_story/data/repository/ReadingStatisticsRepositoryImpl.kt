@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ua.acclorite.book_story.data.local.dto.ReadingSessionEntity
 import ua.acclorite.book_story.data.local.room.BookDatabase
+import ua.acclorite.book_story.domain.model.statistics.ReadingActivity
 import ua.acclorite.book_story.domain.model.statistics.ReadingSession
 import ua.acclorite.book_story.domain.repository.ReadingStatisticsRepository
 import javax.inject.Inject
@@ -30,7 +31,8 @@ class ReadingStatisticsRepositoryImpl @Inject constructor(
                 durationMillis = session.durationMillis,
                 format = session.format,
                 startProgress = session.startProgress,
-                endProgress = session.endProgress
+                endProgress = session.endProgress,
+                activity = session.activity.name
             )
         )
         Unit
@@ -59,6 +61,9 @@ class ReadingStatisticsRepositoryImpl @Inject constructor(
         durationMillis = durationMillis,
         format = format,
         startProgress = startProgress,
-        endProgress = endProgress
+        endProgress = endProgress,
+        activity = activity?.let { raw ->
+            runCatching { ReadingActivity.valueOf(raw) }.getOrNull()
+        } ?: ReadingActivity.READING
     )
 }

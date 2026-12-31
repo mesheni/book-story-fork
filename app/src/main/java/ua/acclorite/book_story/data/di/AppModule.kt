@@ -25,9 +25,17 @@ import org.commonmark.parser.Parser
 import ua.acclorite.book_story.data.backup.AutoBackupTempDirectory
 import ua.acclorite.book_story.data.local.room.BookDatabase
 import ua.acclorite.book_story.data.local.room.DatabaseHelper
+import ua.acclorite.book_story.domain.repository.ReadingStatisticsRepository
+import ua.acclorite.book_story.domain.service.ReadingClock
+import ua.acclorite.book_story.domain.service.ReadingSessionTracker
 import ua.acclorite.book_story.domain.service.ReadingSessionTrackerScope
 import java.io.File
+import javax.inject.Qualifier
 import javax.inject.Singleton
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class ListeningSessionTracker
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -57,6 +65,15 @@ object AppModule {
     @ReadingSessionTrackerScope
     fun provideReadingSessionTrackerScope(): CoroutineScope =
         CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Provides
+    @Singleton
+    @ListeningSessionTracker
+    fun provideListeningSessionTracker(
+        repository: ReadingStatisticsRepository,
+        clock: ReadingClock,
+        @ReadingSessionTrackerScope scope: CoroutineScope
+    ): ReadingSessionTracker = ReadingSessionTracker(repository, clock, scope)
 
     @Provides
     @Singleton

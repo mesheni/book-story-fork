@@ -19,7 +19,7 @@ class ExportReadingStatisticsUseCase @Inject constructor(
         val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
             .withZone(ZoneId.systemDefault())
         return buildString {
-            appendLine("session_id,day,started_at,book_title,format,duration_seconds,start_progress,end_progress")
+            appendLine("session_id,day,started_at,book_title,format,activity,duration_seconds,start_progress,end_progress")
             repository.getAll().forEach { session ->
                 val date = java.time.LocalDate.ofEpochDay(session.dayEpoch)
                 val start = formatter.format(Instant.ofEpochMilli(session.startedAt))
@@ -29,6 +29,7 @@ class ExportReadingStatisticsUseCase @Inject constructor(
                     start,
                     session.bookTitle,
                     session.format,
+                    session.activity.name,
                     (session.durationMillis / 1000.0).toString(),
                     session.startProgress.toString(),
                     session.endProgress.toString()
