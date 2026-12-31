@@ -25,6 +25,7 @@ data class SpeechPlaybackState(
     val isPreparing: Boolean = false,
     val currentSegment: SpeechSegment? = null,
     val segmentIndex: Int = -1,
+    val totalItems: Int = 0,
     val speed: Float = DEFAULT_TTS_SPEED,
     val voiceName: String = "",
     val sleepTimer: SleepTimerState = SleepTimerState.Off,

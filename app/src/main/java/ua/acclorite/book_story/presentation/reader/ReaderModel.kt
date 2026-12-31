@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -39,7 +40,15 @@ import ua.acclorite.book_story.domain.model.reader.ReaderText
 import ua.acclorite.book_story.domain.model.reader.ReaderText.Chapter
 import ua.acclorite.book_story.domain.model.bookmark.Bookmark
 import ua.acclorite.book_story.domain.model.library.PdfOpenMode
+import ua.acclorite.book_story.domain.model.speech.SpeechError
+import ua.acclorite.book_story.domain.model.speech.SpeechPlaybackState
+import ua.acclorite.book_story.domain.model.speech.buildPdfSpeechSegments
+import ua.acclorite.book_story.domain.model.speech.buildTextSpeechSegments
+import ua.acclorite.book_story.domain.model.speech.speechProgress
+import ua.acclorite.book_story.domain.model.speech.speechStartIndex
+import ua.acclorite.book_story.data.speech.SpeechPlaybackController
 import ua.acclorite.book_story.domain.use_case.book.GetBookUseCase
+import ua.acclorite.book_story.domain.use_case.book.GetPdfPageTextsUseCase
 import ua.acclorite.book_story.domain.use_case.book.GetChapterProgressUseCase
 import ua.acclorite.book_story.domain.use_case.book.GetFileFromBookUseCase
 import ua.acclorite.book_story.domain.use_case.book.GetPdfWordBoxesUseCase
@@ -100,6 +109,8 @@ class ReaderModel @Inject constructor(
     private val getBookmarksUseCase: GetBookmarksUseCase,
     private val addBookmarkUseCase: AddBookmarkUseCase,
     private val deleteBookmarkUseCase: DeleteBookmarkUseCase,
+    private val speechController: SpeechPlaybackController,
+    private val getPdfPageTextsUseCase: GetPdfPageTextsUseCase,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -138,8 +149,20 @@ class ReaderModel @Inject constructor(
     private val _state = MutableStateFlow(ReaderState())
     val state = _state.asStateFlow()
 
+    val speechState = speechController.state
+
     private val _effects = MutableSharedFlow<ReaderEffect>()
     val effects = _effects.asSharedFlow()
+
+    private var readerForeground = false
+    private var speechActive = false
+    private var readingTrackerActive = false
+
+    init {
+        viewModelScope.launch {
+            speechController.state.collect { speech -> syncWithSpeech(speech) }
+        }
+    }
 
     private var scrollJob: Job? = null
     private var pdfSearchJob: Job? = null
@@ -201,6 +224,7 @@ class ReaderModel @Inject constructor(
                                 .uppercase(),
                             enabled = settingsManager.readingStatisticsEnabled.lastValue
                         )
+                        readingTrackerActive = false
                         _state.update {
                             it.copy(
                                 showMenu = false,
@@ -211,7 +235,10 @@ class ReaderModel @Inject constructor(
                                 text = text
                             )
                         }
-                        readingSessionTracker.activity(_state.value.book.progress)
+                        refreshReadingTrackerForeground()
+                        if (readingTrackerActive) {
+                            readingSessionTracker.activity(_state.value.book.progress)
+                        }
                         ensureActive()
 
                         saveCurrentBook()
@@ -236,6 +263,9 @@ class ReaderModel @Inject constructor(
                         textSearchJob?.cancel()
 
                         val current = _state.value
+                        if (speechController.state.value.bookId == current.book.id) {
+                            speechController.stop()
+                        }
                         val book = if (current.book.pdfOpenMode == PdfOpenMode.TEXT &&
                             current.text.isNotEmpty() && !current.isLoading
                         ) {
@@ -454,6 +484,7 @@ class ReaderModel @Inject constructor(
                             errorMessage = null
                         )
                     }
+                    syncWithSpeech(speechController.state.value)
                 }
 
                 is ReaderEvent.OnMenuVisibility -> {
@@ -598,6 +629,7 @@ class ReaderModel @Inject constructor(
                     pdfSearchGeneration.incrementAndGet()
                     pdfSearchJob?.cancelAndJoin()
                     readingSessionTracker.stopReader()
+                    readingTrackerActive = false
                     pdfPageSaveJob?.cancelAndJoin()
                     closePdfWordBoxesUseCase(leavingSession)
                     if (_state.value.book.pdfOpenMode == PdfOpenMode.NATIVE_PDF) {
@@ -615,14 +647,19 @@ class ReaderModel @Inject constructor(
                         _state.value.text.isNotEmpty() &&
                         _state.value.errorMessage == null
                     ) {
-                        _state.update {
-                            it.copy(
-                                book = it.book.copy(
-                                    progress = calculateProgress(),
-                                    scrollIndex = _state.value.listState.firstVisibleItemIndex,
-                                    scrollOffset = _state.value.listState.firstVisibleItemScrollOffset
+                        val speechMatchesBook =
+                            speechController.state.value.bookId == _state.value.book.id &&
+                                    speechController.state.value.error == null
+                        if (!speechMatchesBook) {
+                            _state.update {
+                                it.copy(
+                                    book = it.book.copy(
+                                        progress = calculateProgress(),
+                                        scrollIndex = _state.value.listState.firstVisibleItemIndex,
+                                        scrollOffset = _state.value.listState.firstVisibleItemScrollOffset
+                                    )
                                 )
-                            )
+                            }
                         }
 
                         saveCurrentBook()
@@ -1031,6 +1068,94 @@ class ReaderModel @Inject constructor(
                     }
                 }
 
+                is ReaderEvent.OnShowTtsSheet -> {
+                    _state.update {
+                        it.copy(
+                            bottomSheet = ReaderScreen.TTS_BOTTOM_SHEET,
+                            drawer = null
+                        )
+                    }
+                }
+
+                is ReaderEvent.OnDismissTtsSheet -> {
+                    _state.update { it.copy(bottomSheet = null) }
+                }
+
+                is ReaderEvent.OnTtsPlayPause -> {
+                    val current = _state.value
+                    val book = current.book
+                    val speech = speechController.state.value
+                    if (speech.bookId == book.id && speech.error == null) {
+                        if (speech.isPlaying) speechController.pause()
+                        else if (!speech.isPreparing) speechController.resume()
+                        return@launch
+                    }
+                    val speed = settingsManager.ttsSpeed.lastValue
+                    val voice = settingsManager.ttsVoice.lastValue
+                    val statisticsEnabled = settingsManager.readingStatisticsEnabled.lastValue
+                    if (book.pdfOpenMode == PdfOpenMode.NATIVE_PDF) {
+                        speechController.setPreparing(book, speed, voice)
+                        viewModelScope.launch loadPdf@{
+                            val pages = getPdfPageTextsUseCase(book.id).getOrNull().orEmpty()
+                            if (_state.value.book.id != book.id) return@loadPdf
+                            val segments = buildPdfSpeechSegments(pages)
+                            if (segments.isEmpty()) {
+                                speechController.fail(book.id, book.title, SpeechError.NO_PDF_TEXT)
+                                return@loadPdf
+                            }
+                            val startPage = _state.value.book.pdfPage
+                            speechController.play(
+                                book = _state.value.book,
+                                segments = segments,
+                                startSegmentIndex = speechStartIndex(segments, startPage) ?: 0,
+                                totalItems = pages.size.coerceAtLeast(1),
+                                speed = speed,
+                                voiceName = voice,
+                                statisticsEnabled = statisticsEnabled
+                            )
+                        }
+                    } else {
+                        if (current.isLoading) return@launch
+                        val segments = buildTextSpeechSegments(current.text)
+                        if (segments.isEmpty()) {
+                            speechController.fail(book.id, book.title, SpeechError.NO_TEXT)
+                            return@launch
+                        }
+                        val startItem = if (current.listState.layoutInfo.totalItemsCount > 0) {
+                            current.listState.firstVisibleItemIndex
+                        } else current.book.scrollIndex
+                        speechController.play(
+                            book = book,
+                            segments = segments,
+                            startSegmentIndex = speechStartIndex(segments, startItem) ?: 0,
+                            totalItems = current.text.size.coerceAtLeast(1),
+                            speed = speed,
+                            voiceName = voice,
+                            statisticsEnabled = statisticsEnabled
+                        )
+                    }
+                }
+
+                is ReaderEvent.OnTtsStop -> speechController.stop()
+
+                is ReaderEvent.OnTtsNextChapter -> speechController.nextChapter()
+
+                is ReaderEvent.OnTtsPreviousChapter -> speechController.previousChapter()
+
+                is ReaderEvent.OnTtsSetSpeed -> {
+                    settingsManager.ttsSpeed.update(event.speed)
+                    speechController.setSpeed(event.speed)
+                }
+
+                is ReaderEvent.OnTtsSetVoice -> {
+                    settingsManager.ttsVoice.update(event.voiceName)
+                    speechController.setVoice(event.voiceName)
+                }
+
+                is ReaderEvent.OnTtsSetSleepTimer -> speechController.setSleepTimer(event.timer)
+
+                is ReaderEvent.OnTtsClearError -> speechController.clearError()
+
                 is ReaderEvent.OnShowChaptersDrawer -> {
                     _state.update {
                         it.copy(
@@ -1190,7 +1315,8 @@ class ReaderModel @Inject constructor(
     fun setReadingForeground(foreground: Boolean) {
         if (!foreground) resetPaceTracking()
         viewModelScope.launch {
-            readingSessionTracker.setForeground(foreground)
+            readerForeground = foreground
+            refreshReadingTrackerForeground()
             if (!foreground && _state.value.book.id >= 0) {
                 pdfPageSaveJob?.cancelAndJoin()
                 val current = _state.value
@@ -1220,6 +1346,58 @@ class ReaderModel @Inject constructor(
 
     fun onReaderDisposed() {
         viewModelScope.launch { readingSessionTracker.stopReader() }
+    }
+
+    private suspend fun syncWithSpeech(speech: SpeechPlaybackState) {
+        val active = speech.error == null && (speech.isPlaying || speech.isPreparing)
+        speechActive = active
+        refreshReadingTrackerForeground()
+
+        val current = _state.value
+        val matchesBook = speech.bookId != null &&
+                speech.bookId == current.book.id &&
+                speech.error == null
+        val segment = speech.currentSegment
+        if (!matchesBook || segment == null || current.isLoading || current.errorMessage != null) {
+            return
+        }
+
+        val progress = speechProgress(segment.itemIndex, speech.totalItems)
+        if (segment.pageIndex != null && current.book.pdfOpenMode == PdfOpenMode.NATIVE_PDF) {
+            val target = segment.pageIndex
+            val changed = current.book.pdfPage != target
+            _state.update {
+                if (it.book.id != speech.bookId) it
+                else it.copy(
+                    book = it.book.copy(pdfPage = target, pdfProgress = progress),
+                    pdfPageCount = speech.totalItems.coerceAtLeast(it.pdfPageCount),
+                    pdfNavigationRequest = if (changed) {
+                        it.pdfNavigationRequest + 1
+                    } else it.pdfNavigationRequest
+                )
+            }
+        } else if (current.text.isNotEmpty()) {
+            val index = segment.itemIndex.coerceIn(0, current.text.lastIndex)
+            val (chapter, chapterProgress) = getChapterProgressUseCase(index, current.text)
+            _state.update {
+                if (it.book.id != speech.bookId) it
+                else it.copy(
+                    book = it.book.copy(
+                        scrollIndex = index,
+                        scrollOffset = 0,
+                        progress = progress
+                    ),
+                    currentChapter = chapter,
+                    currentChapterProgress = chapterProgress
+                )
+            }
+        }
+    }
+
+    private suspend fun refreshReadingTrackerForeground() {
+        val shouldBeActive = readerForeground && !speechActive
+        readingTrackerActive = shouldBeActive
+        readingSessionTracker.setForeground(shouldBeActive)
     }
 
     suspend fun clear() {

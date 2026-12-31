@@ -14,3 +14,11 @@ val TTS_SPEED_OPTIONS: List<Float> = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f,
 
 fun normalizeTtsSpeed(raw: Float): Float =
     if (raw.isFinite()) raw.coerceIn(MIN_TTS_SPEED, MAX_TTS_SPEED) else DEFAULT_TTS_SPEED
+
+fun formatTtsSpeed(speed: Float): String {
+    val normalized = normalizeTtsSpeed(speed)
+    val text = String.format(java.util.Locale.US, "%.2f", normalized)
+        .trimEnd('0')
+        .trimEnd('.')
+    return "${text}x"
+}

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.BookmarkAdd
@@ -58,6 +59,7 @@ fun ReaderTopBar(
     showNotesBottomSheet: (ReaderEvent.OnShowNotesBottomSheet) -> Unit,
     showBookmarksBottomSheet: (ReaderEvent.OnShowBookmarksBottomSheet) -> Unit,
     showTextSearch: (ReaderEvent.OnShowTextSearch) -> Unit,
+    showTtsSheet: (ReaderEvent.OnShowTtsSheet) -> Unit,
     showChaptersDrawer: (ReaderEvent.OnShowChaptersDrawer) -> Unit,
     navigateToBookInfo: (ReaderEvent.OnNavigateToBookInfo) -> Unit,
     navigateBack: (ReaderEvent.OnNavigateBack) -> Unit,
@@ -173,6 +175,15 @@ fun ReaderTopBar(
                     enabled = !lockMenu
                 ) {
                     showNotesBottomSheet(ReaderEvent.OnShowNotesBottomSheet)
+                }
+
+                IconButton(
+                    icon = Icons.Default.RecordVoiceOver,
+                    contentDescription = R.string.tts_content_desc,
+                    disableOnClick = false,
+                    enabled = !lockMenu && !isLoading
+                ) {
+                    showTtsSheet(ReaderEvent.OnShowTtsSheet)
                 }
 
                 if (book.filePath.endsWith(".pdf", ignoreCase = true)) {

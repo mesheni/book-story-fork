@@ -70,6 +70,8 @@ import ua.acclorite.book_story.ui.common.helpers.LocalSettings
 import ua.acclorite.book_story.ui.common.helpers.setBrightness
 import ua.acclorite.book_story.ui.reader.ReaderContent
 import ua.acclorite.book_story.ui.reader.ReaderEffects
+import ua.acclorite.book_story.ui.reader.SpeechHighlight
+import ua.acclorite.book_story.ui.reader.TtsBottomSheet
 import kotlin.math.roundToInt
 
 @Parcelize
@@ -80,6 +82,7 @@ data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parc
         const val SETTINGS_BOTTOM_SHEET = "settings_bottom_sheet"
         const val NOTES_BOTTOM_SHEET = "notes_bottom_sheet"
         const val BOOKMARKS_BOTTOM_SHEET = "bookmarks_bottom_sheet"
+        const val TTS_BOTTOM_SHEET = "tts_bottom_sheet"
     }
 
     @OptIn(ExperimentalLayoutApi::class)
@@ -91,6 +94,7 @@ data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parc
         val settings = LocalSettings.current
 
         val state = screenModel.state.collectAsStateWithLifecycle()
+        val speechState = screenModel.speechState.collectAsStateWithLifecycle()
         var noteOpened by rememberSaveable(bookId, noteId) { mutableStateOf(false) }
         LaunchedEffect(noteId, state.value) {
             if (noteOpened || noteId == null || state.value.book.id != bookId) return@LaunchedEffect
@@ -489,6 +493,21 @@ data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parc
             right = settings.touchZoneRight.value
         )
 
+        val currentSpeech = speechState.value
+        val speechForBook = currentSpeech.bookId == state.value.book.id &&
+                currentSpeech.error == null
+        val speechSegment = currentSpeech.currentSegment
+        val speechHighlight = speechSegment
+            ?.takeIf {
+                speechForBook &&
+                        it.pageIndex == null &&
+                        it.itemIndex in state.value.text.indices
+            }
+            ?.let { SpeechHighlight(it.itemIndex, it.start, it.end) }
+        val speechAutoScroll = speechForBook &&
+                currentSpeech.isPlaying &&
+                speechSegment?.pageIndex == null
+
         ReaderContent(
             book = state.value.book,
             text = state.value.text,
@@ -608,6 +627,9 @@ data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parc
             selectBookmark = screenModel::onEvent,
             deleteBookmark = screenModel::onEvent,
             showBookmarksBottomSheet = screenModel::onEvent,
+            speechHighlight = speechHighlight,
+            speechAutoScroll = speechAutoScroll,
+            showTtsSheet = screenModel::onEvent,
             showTextSearchAction = screenModel::onEvent,
             dismissTextSearch = screenModel::onEvent,
             textSearchQueryChanged = screenModel::onEvent,
@@ -620,5 +642,20 @@ data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parc
             navigateBack = screenModel::onEvent,
             navigateToBookInfo = screenModel::onEvent
         )
+
+        if (state.value.bottomSheet == ReaderScreen.TTS_BOTTOM_SHEET) {
+            TtsBottomSheet(
+                book = state.value.book,
+                speechState = currentSpeech,
+                onPlayPause = { screenModel.onEvent(ReaderEvent.OnTtsPlayPause) },
+                onStop = { screenModel.onEvent(ReaderEvent.OnTtsStop) },
+                onNextChapter = { screenModel.onEvent(ReaderEvent.OnTtsNextChapter) },
+                onPreviousChapter = { screenModel.onEvent(ReaderEvent.OnTtsPreviousChapter) },
+                onSetSpeed = { screenModel.onEvent(ReaderEvent.OnTtsSetSpeed(it)) },
+                onSetVoice = { screenModel.onEvent(ReaderEvent.OnTtsSetVoice(it)) },
+                onSetSleepTimer = { screenModel.onEvent(ReaderEvent.OnTtsSetSleepTimer(it)) },
+                onDismiss = { screenModel.onEvent(ReaderEvent.OnDismissTtsSheet) }
+            )
+        }
     }
 }

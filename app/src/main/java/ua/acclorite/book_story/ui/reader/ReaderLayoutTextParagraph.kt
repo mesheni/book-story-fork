@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -65,18 +66,27 @@ fun LazyItemScope.ReaderLayoutTextParagraph(
     highlightedReading: Boolean,
     highlightedReadingThickness: FontWeight,
     noteHighlights: List<NoteHighlight>,
+    speechHighlight: SpeechHighlight?,
     toolbarHidden: Boolean,
     touchZonesEnabled: Boolean,
     onTouchZoneTap: (Float) -> Unit,
     openTranslator: (ReaderEvent.OnOpenTranslator) -> Unit,
     menuVisibility: (ReaderEvent.OnMenuVisibility) -> Unit
 ) {
-    val styledLine = remember(paragraph.line, noteHighlights) {
-        if (noteHighlights.isEmpty()) {
+    val speechHighlightColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f)
+    val styledLine = remember(paragraph.line, noteHighlights, speechHighlight, speechHighlightColor) {
+        if (noteHighlights.isEmpty() && speechHighlight == null) {
             paragraph.line
         } else {
             AnnotatedString.Builder().apply {
                 append(paragraph.line)
+                speechHighlight?.let { highlight ->
+                    addStyle(
+                        SpanStyle(background = speechHighlightColor),
+                        highlight.start.coerceIn(0, paragraph.line.length),
+                        highlight.end.coerceIn(0, paragraph.line.length)
+                    )
+                }
                 noteHighlights.forEach { highlight ->
                     addStyle(
                         SpanStyle(background = highlight.color.copy(alpha = 0.4f)),

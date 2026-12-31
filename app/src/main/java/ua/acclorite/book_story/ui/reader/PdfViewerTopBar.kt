@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,6 +41,7 @@ fun PdfViewerTopBar(
     showNotesBottomSheet: (ReaderEvent.OnShowNotesBottomSheet) -> Unit,
     showBookmarksBottomSheet: (ReaderEvent.OnShowBookmarksBottomSheet) -> Unit,
     showPdfSearch: (ReaderEvent.OnShowPdfSearch) -> Unit,
+    showTtsSheet: (ReaderEvent.OnShowTtsSheet) -> Unit,
     showPageDialog: () -> Unit
 ) {
     TopAppBar(
@@ -100,6 +102,17 @@ fun PdfViewerTopBar(
                     imageVector = Icons.AutoMirrored.Outlined.Notes,
                     contentDescription = androidx.compose.ui.res.stringResource(
                         ua.acclorite.book_story.R.string.notes
+                    )
+                )
+            }
+            IconButton(
+                enabled = !lockMenu,
+                onClick = { showTtsSheet(ReaderEvent.OnShowTtsSheet) }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.RecordVoiceOver,
+                    contentDescription = androidx.compose.ui.res.stringResource(
+                        ua.acclorite.book_story.R.string.tts_content_desc
                     )
                 )
             }

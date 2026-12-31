@@ -12,6 +12,7 @@ import ua.acclorite.book_story.domain.model.library.PdfOpenMode
 import ua.acclorite.book_story.domain.model.note.Note
 import ua.acclorite.book_story.domain.model.note.NoteRect
 import ua.acclorite.book_story.domain.model.reader.ReaderText.Chapter
+import ua.acclorite.book_story.domain.model.speech.SleepTimerState
 import ua.acclorite.book_story.presentation.reader.model.Checkpoint
 
 @Immutable
@@ -179,4 +180,24 @@ sealed class ReaderEvent {
     data class OnNavigateToBookInfo(
         val changePath: Boolean
     ) : ReaderEvent()
+
+    data object OnShowTtsSheet : ReaderEvent()
+
+    data object OnDismissTtsSheet : ReaderEvent()
+
+    data object OnTtsPlayPause : ReaderEvent()
+
+    data object OnTtsStop : ReaderEvent()
+
+    data object OnTtsNextChapter : ReaderEvent()
+
+    data object OnTtsPreviousChapter : ReaderEvent()
+
+    data class OnTtsSetSpeed(val speed: Float) : ReaderEvent()
+
+    data class OnTtsSetVoice(val voiceName: String) : ReaderEvent()
+
+    data class OnTtsSetSleepTimer(val timer: SleepTimerState) : ReaderEvent()
+
+    data object OnTtsClearError : ReaderEvent()
 }

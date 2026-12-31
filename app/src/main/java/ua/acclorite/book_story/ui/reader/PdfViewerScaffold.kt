@@ -67,6 +67,7 @@ fun PdfViewerScaffold(
     showPdfModeDialog: (ReaderEvent.OnShowPdfModeDialog) -> Unit,
     showNotesBottomSheet: (ReaderEvent.OnShowNotesBottomSheet) -> Unit,
     showBookmarksBottomSheet: (ReaderEvent.OnShowBookmarksBottomSheet) -> Unit,
+    showTtsSheet: (ReaderEvent.OnShowTtsSheet) -> Unit,
     onPageChanged: (ReaderEvent.OnPdfPageChanged) -> Unit,
     onViewerInitialized: (ReaderEvent.OnPdfViewerInitialized) -> Unit,
     showPdfSearch: Boolean,
@@ -143,6 +144,7 @@ fun PdfViewerScaffold(
                     showPdfModeDialog = showPdfModeDialog,
                     showNotesBottomSheet = showNotesBottomSheet,
                     showBookmarksBottomSheet = showBookmarksBottomSheet,
+                    showTtsSheet = showTtsSheet,
                     showPdfSearch = showPdfSearchAction,
                     showPageDialog = {
                         pageInput = (initialPage + 1).toString()

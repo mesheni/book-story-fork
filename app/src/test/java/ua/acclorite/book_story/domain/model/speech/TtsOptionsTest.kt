@@ -22,4 +22,13 @@ class TtsOptionsTest {
         assertTrue(TTS_SPEED_OPTIONS.all { it in MIN_TTS_SPEED..MAX_TTS_SPEED })
         assertTrue(DEFAULT_TTS_SPEED in TTS_SPEED_OPTIONS)
     }
+
+    @Test
+    fun formatsSpeedOptionsForUi() {
+        assertEquals("1x", formatTtsSpeed(1f))
+        assertEquals("0.5x", formatTtsSpeed(0.5f))
+        assertEquals("1.25x", formatTtsSpeed(1.25f))
+        assertEquals("1.75x", formatTtsSpeed(1.75f))
+        assertEquals("2x", formatTtsSpeed(5f))
+    }
 }

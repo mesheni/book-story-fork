@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -84,6 +85,8 @@ fun ReaderLayout(
     touchZones: ReaderTouchZones,
     highlightedReading: Boolean,
     highlightedReadingThickness: FontWeight,
+    speechHighlight: SpeechHighlight?,
+    speechAutoScroll: Boolean,
     progress: String,
     progressBar: Boolean,
     progressBarPadding: Dp,
@@ -173,6 +176,15 @@ fun ReaderLayout(
         }
     }
     val noteHighlights = directHighlights ?: resolvedPdfHighlights
+
+    LaunchedEffect(speechHighlight?.itemIndex, speechAutoScroll) {
+        val itemIndex = speechHighlight?.itemIndex ?: return@LaunchedEffect
+        if (!speechAutoScroll || listState.isScrollInProgress) return@LaunchedEffect
+        val visible = listState.layoutInfo.visibleItemsInfo.any { it.index == itemIndex }
+        if (!visible) {
+            listState.animateScrollToItem(itemIndex)
+        }
+    }
 
     SelectionContainer(
         onCopyRequested = {
@@ -299,6 +311,7 @@ fun ReaderLayout(
                                     highlightedReading = highlightedReading,
                                     highlightedReadingThickness = highlightedReadingThickness,
                                     noteHighlights = noteHighlights[index].orEmpty(),
+                                    speechHighlight = speechHighlight?.takeIf { it.itemIndex == index },
                                     toolbarHidden = toolbarHidden,
                                     touchZonesEnabled = touchZones.enabled,
                                     onTouchZoneTap = { rootX ->

@@ -153,6 +153,7 @@ class SpeechPlaybackController @Inject constructor(
             isPreparing = false,
             currentSegment = first,
             segmentIndex = start,
+            totalItems = this.totalItems,
             speed = normalizeTtsSpeed(speed),
             voiceName = voiceName,
             sleepTimer = SleepTimerState.Off,
