@@ -484,8 +484,8 @@
     <string name="start_reading">Start</string>
     <string name="library_notes">All notes</string>
     <string name="backup_title">Backup</string>
-    <string name="backup_description">Save library data and settings; optionally include book files.</string>
-    <string name="backup_include_books">Include book files</string>
+    <string name="backup_description">Save library data and settings; optionally include book files and covers.</string>
+    <string name="backup_include_books">Include book files and covers</string>
     <string name="backup_without_books">Save library data and settings. Book files are not included.</string>
     <string name="backup_export">Save backup</string>
     <string name="backup_working">Saving…</string>
@@ -510,8 +510,8 @@
     <string name="backup_interval">Backup frequency</string>
     <string name="backup_interval_hours">%1$d h</string>
     <string name="backup_keep_count">Archives to keep</string>
-    <string name="backup_include_books_auto">Include book files in automatic backups</string>
-    <string name="backup_include_books_auto_desc">Makes archives larger but lets you restore books on another device</string>
+    <string name="backup_include_books_auto">Include book files and covers in automatic backups</string>
+    <string name="backup_include_books_auto_desc">Makes archives larger but lets you restore books and covers on another device</string>
     <string name="backup_last_success">Last successful backup: %1$s</string>
     <string name="backup_never_run">No successful backup yet</string>
     <string name="backup_last_error">Last backup failed: %1$s</string>

@@ -39,9 +39,9 @@ class AutoBackupRunnerTest {
                 )
             ).toByteArray(Charsets.UTF_8)
             val ids = if (includeBooks) listOf(1L) else emptyList()
-            writeBackupBundle(output, metadata, ids) { id ->
+            writeBackupBundle(output, metadata, ids, openBook = { id ->
                 ByteArrayInputStream("book-$id".toByteArray())
-            }
+            })
             return BackupExportResult(includeBooks, ids.toSet())
         }
     }

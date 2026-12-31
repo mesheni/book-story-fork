@@ -10,15 +10,10 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 
-private const val MAX_METADATA_BYTES = 32L * 1024 * 1024
-private const val MAX_BOOK_BYTES = 512L * 1024 * 1024
-private const val MAX_TOTAL_BYTES = 4L * 1024 * 1024 * 1024
-private const val MAX_BOOKS = 100_000
-private val BOOK_ENTRY = Regex("books/([1-9][0-9]*)")
-
 /**
  * Reads and validates a backup bundle completely (ZIP CRC, exact entry set,
- * metadata decode and book ids) before the caller writes or prunes anything.
+ * metadata decode and book/cover ids) before the caller writes or prunes anything.
+ * Archives from older versions without cover entries stay valid.
  */
 suspend fun validateBackupBundle(
     input: InputStream,
@@ -27,26 +22,45 @@ suspend fun validateBackupBundle(
 ): BackupSnapshot {
     var metadataBytes: ByteArray? = null
     val seenBooks = mutableSetOf<Long>()
+    val seenCovers = mutableSetOf<Long>()
     var totalBytes = 0L
 
     ZipInputStream(input).use { zip ->
         while (true) {
             val entry = zip.nextEntry ?: break
             require(!entry.isDirectory) { "Directories are not allowed" }
-            val bookId: Long?
+            val metadataBuffer: ByteArrayOutputStream?
+            val limit: Long
             if (entry.name == "metadata.json") {
                 require(metadataBytes == null) { "Duplicate metadata" }
-                bookId = null
+                metadataBuffer = ByteArrayOutputStream()
+                limit = MAX_BACKUP_METADATA_BYTES
             } else {
-                val parsed = BOOK_ENTRY.matchEntire(entry.name)?.groupValues?.get(1)?.toLongOrNull()
-                require(parsed != null && seenBooks.add(parsed) && seenBooks.size <= MAX_BOOKS) {
-                    "Invalid book entry"
+                val bookId = BACKUP_BOOK_ENTRY.matchEntire(entry.name)
+                    ?.groupValues?.get(1)?.toLongOrNull()
+                val coverId = BACKUP_COVER_ENTRY.matchEntire(entry.name)
+                    ?.groupValues?.get(1)?.toLongOrNull()
+                when {
+                    bookId != null -> {
+                        require(seenBooks.add(bookId) && seenBooks.size <= MAX_BACKUP_ENTRIES) {
+                            "Invalid book entry"
+                        }
+                        metadataBuffer = null
+                        limit = MAX_BACKUP_BOOK_BYTES
+                    }
+
+                    coverId != null -> {
+                        require(seenCovers.add(coverId) && seenCovers.size <= MAX_BACKUP_ENTRIES) {
+                            "Invalid cover entry"
+                        }
+                        metadataBuffer = null
+                        limit = MAX_BACKUP_COVER_BYTES
+                    }
+
+                    else -> throw IllegalArgumentException("Invalid book entry")
                 }
-                bookId = parsed
             }
 
-            val limit = if (bookId == null) MAX_METADATA_BYTES else MAX_BOOK_BYTES
-            val output = if (bookId == null) ByteArrayOutputStream() else null
             val buffer = ByteArray(8192)
             var entryBytes = 0L
             while (true) {
@@ -54,10 +68,12 @@ suspend fun validateBackupBundle(
                 if (count < 0) break
                 entryBytes += count
                 totalBytes += count
-                require(entryBytes <= limit && totalBytes <= MAX_TOTAL_BYTES) { "Backup is too large" }
-                output?.write(buffer, 0, count)
+                require(entryBytes <= limit && totalBytes <= MAX_BACKUP_TOTAL_BYTES) {
+                    "Backup is too large"
+                }
+                metadataBuffer?.write(buffer, 0, count)
             }
-            if (output != null) metadataBytes = output.toByteArray()
+            if (metadataBuffer != null) metadataBytes = metadataBuffer.toByteArray()
             zip.closeEntry()
         }
     }
@@ -69,6 +85,7 @@ suspend fun validateBackupBundle(
         .toSet()
 
     require(seenBooks.all { it in bookIdsInMetadata }) { "Archive has books missing from metadata" }
+    require(seenCovers.all { it in bookIdsInMetadata }) { "Archive has covers missing from metadata" }
     if (expectedBookIds != null) {
         require(seenBooks == expectedBookIds) { "Archive book entries do not match" }
     }

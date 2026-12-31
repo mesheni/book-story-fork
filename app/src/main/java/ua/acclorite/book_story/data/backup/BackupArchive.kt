@@ -7,8 +7,34 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-fun writeBackupBundle(output: OutputStream, metadata: ByteArray, bookIds: List<Long>, openBook: (Long) -> InputStream) {
-    require(metadata.size <= 32 * 1024 * 1024 && bookIds.size <= 100_000 && bookIds.all { it > 0 } && bookIds.toSet().size == bookIds.size)
+internal const val MAX_BACKUP_METADATA_BYTES = 32L * 1024 * 1024
+internal const val MAX_BACKUP_BOOK_BYTES = 512L * 1024 * 1024
+internal const val MAX_BACKUP_COVER_BYTES = 16L * 1024 * 1024
+internal const val MAX_BACKUP_TOTAL_BYTES = 4L * 1024 * 1024 * 1024
+internal const val MAX_BACKUP_ENTRIES = 100_000
+internal val BACKUP_BOOK_ENTRY = Regex("books/([1-9][0-9]*)")
+internal val BACKUP_COVER_ENTRY = Regex("covers/([1-9][0-9]*)")
+
+fun writeBackupBundle(
+    output: OutputStream,
+    metadata: ByteArray,
+    bookIds: List<Long>,
+    openBook: (Long) -> InputStream,
+    coverIds: List<Long> = emptyList(),
+    openCover: (Long) -> InputStream = { error("Missing cover $it") }
+) {
+    require(
+        metadata.size <= MAX_BACKUP_METADATA_BYTES &&
+                bookIds.size <= MAX_BACKUP_ENTRIES &&
+                bookIds.all { it > 0 } &&
+                bookIds.toSet().size == bookIds.size
+    )
+    require(
+        coverIds.size <= MAX_BACKUP_ENTRIES &&
+                coverIds.all { it > 0 } &&
+                coverIds.toSet().size == coverIds.size &&
+                coverIds.all { it in bookIds }
+    ) { "Cover without book" }
     var totalBytes = metadata.size.toLong()
     ZipOutputStream(output).use { zip ->
         zip.putNextEntry(ZipEntry("metadata.json"))
@@ -24,53 +50,113 @@ fun writeBackupBundle(output: OutputStream, metadata: ByteArray, bookIds: List<L
                     if (count < 0) break
                     size += count
                     totalBytes += count
-                    require(size <= 512L * 1024 * 1024 && totalBytes <= 4L * 1024 * 1024 * 1024) { "Backup is too large" }
+                    require(size <= MAX_BACKUP_BOOK_BYTES && totalBytes <= MAX_BACKUP_TOTAL_BYTES) {
+                        "Backup is too large"
+                    }
                     zip.write(buffer, 0, count)
                 }
                 require(size > 0) { "Book file is empty" }
             }
             zip.closeEntry()
         }
+        coverIds.forEach { id ->
+            zip.putNextEntry(ZipEntry("covers/$id"))
+            openCover(id).use { input ->
+                val buffer = ByteArray(8192)
+                var size = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    size += count
+                    totalBytes += count
+                    require(size <= MAX_BACKUP_COVER_BYTES && totalBytes <= MAX_BACKUP_TOTAL_BYTES) {
+                        "Backup is too large"
+                    }
+                    zip.write(buffer, 0, count)
+                }
+                require(size > 0) { "Cover file is empty" }
+            }
+            zip.closeEntry()
+        }
     }
 }
 
-/** Streams validated book entries to caller-owned destinations, never using archive paths. */
-fun readBackupBundle(input: InputStream, openBook: (Long) -> OutputStream): ByteArray {
+/** Streams validated book and optional cover entries to caller-owned destinations, never using archive paths. */
+fun readBackupBundle(
+    input: InputStream,
+    openBook: (Long) -> OutputStream,
+    openCover: ((Long) -> OutputStream)? = null
+): ByteArray {
     var metadata: ByteArray? = null
     val seenBooks = mutableSetOf<Long>()
+    val seenCovers = mutableSetOf<Long>()
     var totalBytes = 0L
     ZipInputStream(input).use { zip ->
         while (true) {
             val entry = zip.nextEntry ?: break
             require(!entry.isDirectory) { "Directories are not allowed" }
-            val id = Regex("books/([1-9][0-9]*)").matchEntire(entry.name)?.groupValues?.get(1)?.toLongOrNull()
-            val buffer: ByteArrayOutputStream?
-            val output: OutputStream
+            val metadataBuffer: ByteArrayOutputStream?
+            val output: OutputStream?
             val limit: Long
             if (entry.name == "metadata.json") {
                 require(metadata == null) { "Duplicate metadata" }
-                buffer = ByteArrayOutputStream()
-                output = buffer
-                limit = 32L * 1024 * 1024
+                metadataBuffer = ByteArrayOutputStream()
+                output = metadataBuffer
+                limit = MAX_BACKUP_METADATA_BYTES
             } else {
-                require(id != null && seenBooks.add(id) && seenBooks.size <= 100_000) { "Invalid book entry" }
-                buffer = null
-                output = openBook(id)
-                limit = 512L * 1024 * 1024
+                val bookId = BACKUP_BOOK_ENTRY.matchEntire(entry.name)
+                    ?.groupValues?.get(1)?.toLongOrNull()
+                val coverId = BACKUP_COVER_ENTRY.matchEntire(entry.name)
+                    ?.groupValues?.get(1)?.toLongOrNull()
+                when {
+                    bookId != null -> {
+                        require(seenBooks.add(bookId) && seenBooks.size <= MAX_BACKUP_ENTRIES) {
+                            "Invalid book entry"
+                        }
+                        metadataBuffer = null
+                        output = openBook(bookId)
+                        limit = MAX_BACKUP_BOOK_BYTES
+                    }
+
+                    coverId != null -> {
+                        require(seenCovers.add(coverId) && seenCovers.size <= MAX_BACKUP_ENTRIES) {
+                            "Invalid cover entry"
+                        }
+                        metadataBuffer = null
+                        output = openCover?.invoke(coverId)
+                        limit = MAX_BACKUP_COVER_BYTES
+                    }
+
+                    else -> throw IllegalArgumentException("Invalid backup entry")
+                }
             }
-            output.use { target ->
-                val bytes = ByteArray(8192)
-                var entryBytes = 0L
+            val buffer = ByteArray(8192)
+            var entryBytes = 0L
+            if (output != null) {
+                output.use { target ->
+                    while (true) {
+                        val count = zip.read(buffer)
+                        if (count < 0) break
+                        entryBytes += count
+                        totalBytes += count
+                        require(entryBytes <= limit && totalBytes <= MAX_BACKUP_TOTAL_BYTES) {
+                            "Backup is too large"
+                        }
+                        target.write(buffer, 0, count)
+                    }
+                }
+            } else {
                 while (true) {
-                    val count = zip.read(bytes)
+                    val count = zip.read(buffer)
                     if (count < 0) break
                     entryBytes += count
                     totalBytes += count
-                    require(entryBytes <= limit && totalBytes <= 4L * 1024 * 1024 * 1024) { "Backup is too large" }
-                    target.write(bytes, 0, count)
+                    require(entryBytes <= limit && totalBytes <= MAX_BACKUP_TOTAL_BYTES) {
+                        "Backup is too large"
+                    }
                 }
             }
-            if (buffer != null) metadata = buffer.toByteArray()
+            if (metadataBuffer != null) metadata = metadataBuffer.toByteArray()
             zip.closeEntry()
         }
     }
@@ -78,7 +164,7 @@ fun readBackupBundle(input: InputStream, openBook: (Long) -> OutputStream): Byte
 }
 
 fun writeBackupMetadata(output: OutputStream, metadata: ByteArray) {
-    require(metadata.size <= 32 * 1024 * 1024) { "Backup metadata is too large" }
+    require(metadata.size <= MAX_BACKUP_METADATA_BYTES) { "Backup metadata is too large" }
     ZipOutputStream(output).use { zip ->
         zip.putNextEntry(ZipEntry("metadata.json"))
         zip.write(metadata)

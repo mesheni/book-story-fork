@@ -27,11 +27,16 @@ class BackupArchiveValidatorTest {
         )
     ).toByteArray(Charsets.UTF_8)
 
-    private fun validBundle(ids: List<Long> = listOf(1)): ByteArray {
+    private fun validBundle(ids: List<Long> = listOf(1), covers: List<Long> = emptyList()): ByteArray {
         val output = ByteArrayOutputStream()
-        writeBackupBundle(output, metadata, ids) { id ->
-            ByteArrayInputStream("book-$id-content".toByteArray())
-        }
+        writeBackupBundle(
+            output,
+            metadata,
+            ids,
+            openBook = { id -> ByteArrayInputStream("book-$id-content".toByteArray()) },
+            coverIds = covers,
+            openCover = { id -> ByteArrayInputStream("cover-$id-content".toByteArray()) }
+        )
         return output.toByteArray()
     }
 
@@ -132,6 +137,51 @@ class BackupArchiveValidatorTest {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking {
                 validateBackupBundle(ByteArrayInputStream(noMetadata), null, {})
+            }
+        }
+    }
+
+    @Test
+    fun acceptsCoversForBooksInMetadata(): Unit = runBlocking {
+        val snapshot = validateBackupBundle(
+            input = ByteArrayInputStream(validBundle(covers = listOf(1))),
+            expectedBookIds = setOf(1),
+            validateSnapshot = {}
+        )
+        assertEquals(1, snapshot.tables.getValue("BookEntity").size)
+    }
+
+    @Test
+    fun rejectsCoversMissingFromMetadataAndCorruptedCoverBytes(): Unit = runBlocking {
+        val missingMetadataCover = storedZip(
+            listOf(
+                "metadata.json" to metadata,
+                "books/1" to "BOOK".toByteArray(),
+                "covers/2" to "COVER".toByteArray()
+            )
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                validateBackupBundle(ByteArrayInputStream(missingMetadataCover), null, {})
+            }
+        }
+
+        val bytes = storedZip(
+            listOf(
+                "metadata.json" to metadata,
+                "books/1" to "BOOK".toByteArray(),
+                "covers/1" to "COVER".toByteArray()
+            )
+        )
+        val marker = "COVER".toByteArray()
+        val index = (0..bytes.size - marker.size).first { start ->
+            marker.indices.all { bytes[start + it] == marker[it] }
+        }
+        bytes[index] = (bytes[index].toInt() xor 0xFF).toByte()
+
+        assertThrows(Exception::class.java) {
+            runBlocking {
+                validateBackupBundle(ByteArrayInputStream(bytes), setOf(1), {})
             }
         }
     }

@@ -11,6 +11,7 @@ import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ua.acclorite.book_story.domain.repository.BookRepository
+import java.io.File
 import java.io.OutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -45,11 +46,29 @@ class BackupExporter @Inject constructor(
             val files = ids.associateWith { id ->
                 books.getFileFromBook(Math.toIntExact(id)).getOrThrow().uri
             }
-            writeBackupBundle(output, metadata, ids) { id ->
-                val uri = files.getValue(id)
-                application.contentResolver.openInputStream(Uri.parse(uri))
-                    ?: error("Cannot read book")
+            val coversDirectory = File(application.filesDir, BACKUP_COVERS_DIR)
+            val covers = if (includeBooks) {
+                snapshot.tables.getValue("BookEntity").mapNotNull { row ->
+                    val id = (row["id"] as? BackupValue.Integer)?.value ?: return@mapNotNull null
+                    val image = (row["image"] as? BackupValue.Text)?.value
+                    val cover = resolveExistingCoverFile(image, coversDirectory) ?: return@mapNotNull null
+                    id to cover
+                }.toMap()
+            } else {
+                emptyMap()
             }
+            writeBackupBundle(
+                output = output,
+                metadata = metadata,
+                bookIds = ids,
+                openBook = { id ->
+                    val uri = files.getValue(id)
+                    application.contentResolver.openInputStream(Uri.parse(uri))
+                        ?: error("Cannot read book")
+                },
+                coverIds = covers.keys.sorted(),
+                openCover = { id -> covers.getValue(id).inputStream() }
+            )
             BackupExportResult(includeBooks = includeBooks, bookIds = ids.toSet())
         }
 }

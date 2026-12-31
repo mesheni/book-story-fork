@@ -41,22 +41,80 @@ class BackupArchiveTest {
     @Test fun streamsBookFilesAndMetadata() {
         val saved = mutableMapOf<Long, ByteArrayOutputStream>()
         val bytes = archive("metadata.json" to "{}".toByteArray(), "books/42" to "book".toByteArray())
-        val metadata = readBackupBundle(ByteArrayInputStream(bytes)) { id -> ByteArrayOutputStream().also { saved[id] = it } }
+        val metadata = readBackupBundle(ByteArrayInputStream(bytes), openBook = { id -> ByteArrayOutputStream().also { saved[id] = it } })
         assertArrayEquals("{}".toByteArray(), metadata)
         assertArrayEquals("book".toByteArray(), saved.getValue(42).toByteArray())
     }
 
     @Test fun writesBundleWithoutBufferingBooksInMetadata() {
         val output = ByteArrayOutputStream()
-        writeBackupBundle(output, "{}".toByteArray(), listOf(7L)) { ByteArrayInputStream("contents".toByteArray()) }
+        writeBackupBundle(output, "{}".toByteArray(), listOf(7L), openBook = { ByteArrayInputStream("contents".toByteArray()) })
         val books = mutableMapOf<Long, ByteArrayOutputStream>()
-        assertArrayEquals("{}".toByteArray(), readBackupBundle(ByteArrayInputStream(output.toByteArray())) { ByteArrayOutputStream().also { stream -> books[it] = stream } })
+        assertArrayEquals("{}".toByteArray(), readBackupBundle(ByteArrayInputStream(output.toByteArray()), openBook = { ByteArrayOutputStream().also { stream -> books[it] = stream } }))
         assertArrayEquals("contents".toByteArray(), books.getValue(7).toByteArray())
     }
 
     @Test fun rejectsUnsafeBookNames() {
         assertThrows(IllegalArgumentException::class.java) {
-            readBackupBundle(ByteArrayInputStream(archive("books/../evil" to byteArrayOf()))) { ByteArrayOutputStream() }
+            readBackupBundle(ByteArrayInputStream(archive("books/../evil" to byteArrayOf())), openBook = { ByteArrayOutputStream() })
+        }
+    }
+
+    @Test fun streamsBookFilesCoversAndMetadata() {
+        val books = mutableMapOf<Long, ByteArrayOutputStream>()
+        val covers = mutableMapOf<Long, ByteArrayOutputStream>()
+        val bytes = archive(
+            "metadata.json" to "{}".toByteArray(),
+            "books/7" to "book".toByteArray(),
+            "covers/7" to "cover".toByteArray()
+        )
+        val metadata = readBackupBundle(
+            ByteArrayInputStream(bytes),
+            openBook = { id -> ByteArrayOutputStream().also { books[id] = it } },
+            openCover = { id -> ByteArrayOutputStream().also { covers[id] = it } }
+        )
+        assertArrayEquals("{}".toByteArray(), metadata)
+        assertArrayEquals("book".toByteArray(), books.getValue(7).toByteArray())
+        assertArrayEquals("cover".toByteArray(), covers.getValue(7).toByteArray())
+    }
+
+    @Test fun writesAndReadsBundleWithCovers() {
+        val output = ByteArrayOutputStream()
+        writeBackupBundle(
+            output,
+            "{}".toByteArray(),
+            listOf(7L),
+            { ByteArrayInputStream("book".toByteArray()) },
+            coverIds = listOf(7L),
+            openCover = { ByteArrayInputStream("cover".toByteArray()) }
+        )
+        val books = mutableMapOf<Long, ByteArrayOutputStream>()
+        val covers = mutableMapOf<Long, ByteArrayOutputStream>()
+        readBackupBundle(
+            ByteArrayInputStream(output.toByteArray()),
+            openBook = { id -> ByteArrayOutputStream().also { books[id] = it } },
+            openCover = { id -> ByteArrayOutputStream().also { covers[id] = it } }
+        )
+        assertArrayEquals("book".toByteArray(), books.getValue(7).toByteArray())
+        assertArrayEquals("cover".toByteArray(), covers.getValue(7).toByteArray())
+    }
+
+    @Test fun rejectsCoverWithoutBookAndUnsafeCoverNames() {
+        assertThrows(IllegalArgumentException::class.java) {
+            writeBackupBundle(
+                ByteArrayOutputStream(),
+                "{}".toByteArray(),
+                listOf(1L),
+                { ByteArrayInputStream("book".toByteArray()) },
+                coverIds = listOf(2L),
+                openCover = { ByteArrayInputStream("cover".toByteArray()) }
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            readBackupBundle(
+                ByteArrayInputStream(archive("metadata.json" to "{}".toByteArray(), "covers/../evil" to byteArrayOf())),
+                openBook = { ByteArrayOutputStream() }
+            )
         }
     }
 }

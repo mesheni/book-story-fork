@@ -52,6 +52,39 @@ class BackupValidationTest {
         }
     }
 
+    @Test fun acceptsOldReadingSessionRowWithoutActivity() {
+        val schemaWithActivity = mapOf(
+            "BookEntity" to mapOf("id" to BackupColumn("INTEGER", true)),
+            "ReadingSessionEntity" to mapOf(
+                "id" to BackupColumn("INTEGER", true),
+                "bookId" to BackupColumn("INTEGER", false),
+                "activity" to BackupColumn("TEXT", false)
+            )
+        )
+        validateBackupTables(
+            mapOf(
+                "BookEntity" to listOf(row(1)),
+                "ReadingSessionEntity" to listOf(
+                    mapOf("id" to BackupValue.Integer(1), "bookId" to BackupValue.Integer(1))
+                )
+            ),
+            schemaWithActivity
+        )
+        validateBackupTables(
+            mapOf(
+                "BookEntity" to listOf(row(1)),
+                "ReadingSessionEntity" to listOf(
+                    mapOf(
+                        "id" to BackupValue.Integer(1),
+                        "bookId" to BackupValue.Integer(1),
+                        "activity" to BackupValue.Text("LISTENING")
+                    )
+                )
+            ),
+            schemaWithActivity
+        )
+    }
+
     @Test fun rejectsWrongValueTypesAndDuplicateIds() {
         assertThrows(IllegalArgumentException::class.java) {
             validateBackupTables(mapOf("BookEntity" to listOf(mapOf("id" to BackupValue.Text("1"))), "NoteEntity" to emptyList()), schema)
