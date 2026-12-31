@@ -221,6 +221,13 @@
     <string name="statistics_streak">Reading streak: %1$d days</string>
     <string name="statistics_progress">Progress: %1$d%%</string>
     <string name="statistics_reading_and_listening">Reading: %1$s · Listening: %2$s</string>
+    <string name="tts_notification_channel_name">Reading aloud</string>
+    <string name="tts_notification_channel_desc">Playback controls for text-to-speech</string>
+    <string name="tts_play">Listen</string>
+    <string name="tts_pause">Pause</string>
+    <string name="tts_stop">Stop</string>
+    <string name="tts_previous_chapter">Previous chapter</string>
+    <string name="tts_next_chapter">Next chapter</string>
     <string name="statistics_duration_hours_minutes">%1$d h %2$d min</string>
     <string name="statistics_duration_minutes">%1$d min</string>
     <string name="statistics_export">Export CSV</string>

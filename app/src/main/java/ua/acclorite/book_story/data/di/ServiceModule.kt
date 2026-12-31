@@ -13,11 +13,13 @@ import dagger.hilt.components.SingletonComponent
 import ua.acclorite.book_story.data.service.CoverImageHandlerImpl
 import ua.acclorite.book_story.data.service.FileProviderImpl
 import ua.acclorite.book_story.data.speech.AndroidSpeechEngine
+import ua.acclorite.book_story.data.speech.AndroidSpeechPlaybackHost
 import ua.acclorite.book_story.domain.service.AndroidReadingClock
 import ua.acclorite.book_story.domain.service.CoverImageHandler
 import ua.acclorite.book_story.domain.service.FileProvider
 import ua.acclorite.book_story.domain.service.ReadingClock
 import ua.acclorite.book_story.domain.service.SpeechEngine
+import ua.acclorite.book_story.domain.service.SpeechPlaybackHost
 import javax.inject.Singleton
 
 @Module
@@ -47,4 +49,10 @@ abstract class ServiceModule {
     abstract fun bindSpeechEngine(
         engine: AndroidSpeechEngine
     ): SpeechEngine
+
+    @Binds
+    @Singleton
+    abstract fun bindSpeechPlaybackHost(
+        host: AndroidSpeechPlaybackHost
+    ): SpeechPlaybackHost
 }

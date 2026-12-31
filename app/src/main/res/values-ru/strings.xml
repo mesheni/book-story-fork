@@ -175,6 +175,13 @@
 <string name="statistics_streak">Серия чтения: %1$d дн.</string>
 <string name="statistics_progress">Прогресс: %1$d%%</string>
 <string name="statistics_reading_and_listening">Чтение: %1$s · Прослушивание: %2$s</string>
+<string name="tts_notification_channel_name">Озвучивание книг</string>
+<string name="tts_notification_channel_desc">Управление озвучиванием текста</string>
+<string name="tts_play">Слушать</string>
+<string name="tts_pause">Пауза</string>
+<string name="tts_stop">Остановить</string>
+<string name="tts_previous_chapter">Предыдущая глава</string>
+<string name="tts_next_chapter">Следующая глава</string>
 <string name="statistics_duration_hours_minutes">%1$d ч %2$d мин</string>
 <string name="statistics_duration_minutes">%1$d мин</string>
 <string name="statistics_export">Экспорт CSV</string>
