@@ -38,6 +38,8 @@ import ua.acclorite.book_story.domain.model.home.normalizeHomeBlockOrder
 import ua.acclorite.book_story.domain.model.library.LibraryGrouping
 import ua.acclorite.book_story.domain.model.reader.ReaderProfile
 import ua.acclorite.book_story.domain.model.reader.TouchZoneAction
+import ua.acclorite.book_story.domain.model.speech.DEFAULT_TTS_SPEED
+import ua.acclorite.book_story.domain.model.speech.normalizeTtsSpeed
 import ua.acclorite.book_story.domain.model.statistics.DailyReadingGoalSettings
 import ua.acclorite.book_story.domain.model.statistics.quantizeDailyGoalMinutes
 import ua.acclorite.book_story.presentation.browse.model.BrowseLayout
@@ -400,6 +402,14 @@ class SettingsManager @Inject constructor(
     val progressCount = setting<ReaderProgressCount, String>(
         key = stringPreferencesKey("progress_count"), default = ReaderProgressCount.PERCENTAGE,
         serialize = { it.name }, deserialize = { ReaderProgressCount.valueOf(it) }
+    )
+    val ttsSpeed = setting<Float, Double>(
+        key = doublePreferencesKey("tts_speed"), default = DEFAULT_TTS_SPEED,
+        serialize = { normalizeTtsSpeed(it).toDouble() },
+        deserialize = { normalizeTtsSpeed(it.toFloat()) }
+    )
+    val ttsVoice = setting<String, String>(
+        key = stringPreferencesKey("tts_voice"), default = ""
     )
 
     /* ------ Library ---------------------------- */
