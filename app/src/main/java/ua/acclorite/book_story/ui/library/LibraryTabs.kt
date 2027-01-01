@@ -41,6 +41,8 @@ fun LibraryTabs(
     showBookCount: Boolean
 ) {
     val scope = rememberCoroutineScope()
+    val selectedTabIndex = pagerState.currentPage
+        .coerceIn(0, categoriesWithBooks.lastIndex.coerceAtLeast(0))
 
     Box(Modifier.fillMaxWidth()) {
         HorizontalDivider(
@@ -53,19 +55,19 @@ fun LibraryTabs(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 0.5.dp),
-            selectedTabIndex = pagerState.currentPage,
+            selectedTabIndex = selectedTabIndex,
             containerColor = Color.Transparent,
             edgePadding = 0.dp,
             divider = {},
             indicator = { tabPositions ->
-                if (pagerState.currentPage < tabPositions.size) {
+                if (selectedTabIndex < tabPositions.size) {
                     val width by animateDpAsState(
-                        targetValue = tabPositions[pagerState.currentPage].contentWidth,
+                        targetValue = tabPositions[selectedTabIndex].contentWidth,
                         label = ""
                     )
 
                     TabRowDefaults.PrimaryIndicator(
-                        Modifier.tabIndicatorOffset(tabPositions[pagerState.currentPage]),
+                        Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
                         width = width
                     )
                 }
@@ -73,7 +75,7 @@ fun LibraryTabs(
         ) {
             categoriesWithBooks.forEachIndexed { index, tabItem ->
                 Tab(
-                    selected = pagerState.currentPage == index,
+                    selected = selectedTabIndex == index,
                     onClick = {
                         scope.launch {
                             pagerState.animateScrollToPage(index)

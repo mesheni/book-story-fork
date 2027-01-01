@@ -10,6 +10,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.pullrefresh.PullRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.ui.focus.FocusRequester
 import ua.acclorite.book_story.core.BottomSheet
 import ua.acclorite.book_story.core.Dialog
@@ -39,6 +40,7 @@ fun LibraryContent(
     bookCount: Int,
     focusRequester: FocusRequester,
     pagerState: PagerState,
+    categorizedBooks: State<List<List<SelectableBook>>>,
     isLoading: Boolean,
     isRefreshing: Boolean,
     doublePressExit: Boolean,
@@ -129,6 +131,7 @@ fun LibraryContent(
         bookCount = bookCount,
         focusRequester = focusRequester,
         pagerState = pagerState,
+        categorizedBooks = categorizedBooks,
         isLoading = isLoading,
         isRefreshing = isRefreshing,
         layout = layout,
@@ -139,9 +142,6 @@ fun LibraryContent(
         onSelectBookForPane = onSelectBookForPane,
         categories = categories,
         showDefaultCategory = showDefaultCategory,
-        perCategorySort = perCategorySort,
-        sortOrder = sortOrder,
-        sortOrderDescending = sortOrderDescending,
         searchVisibility = searchVisibility,
         requestFocus = requestFocus,
         searchQueryChange = searchQueryChange,

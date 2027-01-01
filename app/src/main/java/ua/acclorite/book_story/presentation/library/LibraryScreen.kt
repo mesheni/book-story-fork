@@ -102,10 +102,38 @@ object LibraryScreen : Screen, Parcelable {
             }
         )
 
+        val booksState = state.value.books
+        val categoriesState = settingsState.value.categories
+        val showDefaultValue = showDefaultCategory.value
+        val perCategorySortValue = settings.libraryPerCategorySort.value
+        val sortOrderValue = settings.librarySortOrder.value
+        val sortOrderDescendingValue = settings.librarySortOrderDescending.value
+        // Single source of truth for the library pager: the same list drives
+        // both the page count and the page content, so they cannot diverge.
+        val categorizedBooks = remember(
+            booksState,
+            categoriesState,
+            showDefaultValue,
+            perCategorySortValue,
+            sortOrderValue,
+            sortOrderDescendingValue
+        ) {
+            derivedStateOf {
+                buildCategorizedBooks(
+                    books = booksState,
+                    categories = categoriesState,
+                    showDefaultCategory = showDefaultValue,
+                    perCategorySort = perCategorySortValue,
+                    sortOrder = sortOrderValue,
+                    sortOrderDescending = sortOrderDescendingValue
+                )
+            }
+        }
+
         val pagerState = rememberPagerState(
             initialPage = initialPage
         ) {
-            settingsState.value.categories.count().minus(if (!showDefaultCategory.value) 1 else 0)
+            categorizedBooks.value.size
         }
         DisposableEffect(Unit) { onDispose { initialPage = pagerState.currentPage } }
 
@@ -123,32 +151,9 @@ object LibraryScreen : Screen, Parcelable {
         val windowClass = calculateWindowSizeClass(activity = LocalActivity.current)
         val twoPane = windowClass.widthSizeClass == WindowWidthSizeClass.Expanded
         var selectedBookId by rememberSaveable { mutableStateOf<Int?>(null) }
-        val categoriesState = settingsState.value.categories
-        val showDefaultValue = showDefaultCategory.value
-        val perCategorySortValue = settings.libraryPerCategorySort.value
-        val sortOrderValue = settings.librarySortOrder.value
-        val sortOrderDescendingValue = settings.librarySortOrderDescending.value
         val currentPage = pagerState.currentPage
-        val pageBooks = remember(
-            twoPane,
-            state.value.books,
-            categoriesState,
-            showDefaultValue,
-            perCategorySortValue,
-            sortOrderValue,
-            sortOrderDescendingValue,
-            currentPage
-        ) {
-            if (!twoPane) emptyList() else {
-                buildCategorizedBooks(
-                    books = state.value.books,
-                    categories = categoriesState,
-                    showDefaultCategory = showDefaultValue,
-                    perCategorySort = perCategorySortValue,
-                    sortOrder = sortOrderValue,
-                    sortOrderDescending = sortOrderDescendingValue
-                ).getOrNull(currentPage).orEmpty()
-            }
+        val pageBooks = if (!twoPane) emptyList() else {
+            categorizedBooks.value.getOrNull(currentPage).orEmpty()
         }
         LaunchedEffect(twoPane, pageBooks) {
             if (twoPane) {
@@ -182,6 +187,7 @@ object LibraryScreen : Screen, Parcelable {
                     bookCount = state.value.books.count(),
                     focusRequester = focusRequester,
                     pagerState = pagerState,
+                    categorizedBooks = categorizedBooks,
                     isLoading = state.value.isLoading,
                     isRefreshing = state.value.isRefreshing,
                     doublePressExit = settings.doublePressExit.value,
@@ -195,8 +201,8 @@ object LibraryScreen : Screen, Parcelable {
                     selectedTag = state.value.selectedTag,
                     availableTags = state.value.availableTags,
                     hasReadingEstimates = state.value.hasReadingEstimates,
-                    categories = settingsState.value.categories,
-                    showDefaultCategory = showDefaultCategory.value,
+                    categories = categoriesState,
+                    showDefaultCategory = showDefaultValue,
                     sortOrder = settings.librarySortOrder.value,
                     sortOrderDescending = settings.librarySortOrderDescending.value,
                     perCategorySort = settings.libraryPerCategorySort.value,

@@ -42,4 +42,83 @@ class LibraryPagingTest {
 
         assertEquals(listOf(1, 2), pages.single().map { it.data.id })
     }
+
+    @Test
+    fun emptyCategoriesWithDefaultTabVisibleProduceOneSafePage() {
+        val books = listOf(
+            SelectableBook(Book.default.copy(id = 1, title = "B", categories = listOf(1)), false),
+            SelectableBook(Book.default.copy(id = 2, title = "A", categories = emptyList()), false)
+        )
+
+        val categories = libraryVisibleCategories(emptyList(), showDefaultCategory = true)
+        val pages = buildCategorizedBooks(
+            books = books,
+            categories = emptyList(),
+            showDefaultCategory = true,
+            perCategorySort = false,
+            sortOrder = LibrarySortOrder.NAME,
+            sortOrderDescending = false
+        )
+
+        assertEquals(listOf(-1), categories.map { it.id })
+        assertEquals(1, pages.size)
+        assertEquals(listOf(2, 1), pages.single().map { it.data.id })
+    }
+
+    @Test
+    fun missingDefaultCategorySynthesizesMatchingTabAndPage() {
+        val custom = Category(id = 5, title = "Custom", order = 0)
+        val books = listOf(
+            SelectableBook(Book.default.copy(id = 1, title = "InCustom", categories = listOf(5)), false),
+            SelectableBook(Book.default.copy(id = 2, title = "NoCategory", categories = emptyList()), false)
+        )
+
+        val categories = libraryVisibleCategories(listOf(custom), showDefaultCategory = true)
+        val pages = buildCategorizedBooks(
+            books = books,
+            categories = listOf(custom),
+            showDefaultCategory = true,
+            perCategorySort = false,
+            sortOrder = LibrarySortOrder.NAME,
+            sortOrderDescending = false
+        )
+
+        assertEquals(listOf(-1, 5), categories.map { it.id })
+        assertEquals(2, pages.size)
+        assertEquals(listOf(2), pages[0].map { it.data.id })
+        assertEquals(listOf(1), pages[1].map { it.data.id })
+    }
+
+    @Test
+    fun pageCountAlwaysMatchesVisibleCategoryCount() {
+        val default = Category(id = -1, title = "", order = -1)
+        val custom = Category(id = 1, title = "Custom", order = 0)
+        val books = listOf(
+            SelectableBook(Book.default.copy(id = 1, title = "A", categories = listOf(1)), false),
+            SelectableBook(Book.default.copy(id = 2, title = "B", categories = emptyList()), false)
+        )
+        val categoryLists = listOf(
+            emptyList(),
+            listOf(default),
+            listOf(custom),
+            listOf(default, custom)
+        )
+
+        categoryLists.forEach { categories ->
+            listOf(true, false).forEach { showDefaultCategory ->
+                val pages = buildCategorizedBooks(
+                    books = books,
+                    categories = categories,
+                    showDefaultCategory = showDefaultCategory,
+                    perCategorySort = false,
+                    sortOrder = LibrarySortOrder.NAME,
+                    sortOrderDescending = false
+                )
+                assertEquals(
+                    libraryVisibleCategories(categories, showDefaultCategory).size,
+                    pages.size
+                )
+            }
+        }
+    }
 }

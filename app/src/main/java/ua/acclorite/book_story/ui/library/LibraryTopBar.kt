@@ -109,27 +109,26 @@ fun LibraryTopBar(
         defaultCategory
     ) {
         derivedStateOf {
-            categories.filterNot { it.id == -1 }.map { category ->
-                category to books.filter { it.data.categories.any { it == category.id } }
-            }.toMutableList().apply {
-                if (showDefaultCategory) {
-                    val categoryIds = categories.map { it.id }.toSet()
-                    add(
-                        0,
-                        Category(
-                            id = -1,
-                            title = defaultCategory
-                        ) to books.filter { book ->
-                            book.data.categories.none { category -> category in categoryIds }
-                        }
-                    )
+            val categoryIds = categories.map { it.id }.toSet()
+            libraryVisibleCategories(categories, showDefaultCategory).map { category ->
+                val title = if (category.id == -1) defaultCategory else category.title
+                val categoryBooks = if (category.id == -1) {
+                    books.filter { book ->
+                        book.data.categories.none { it in categoryIds }
+                    }
+                } else {
+                    books.filter { book ->
+                        book.data.categories.any { it == category.id }
+                    }
                 }
-            }.toList()
+                category.copy(title = title) to categoryBooks
+            }
         }
     }
     val currentCategory = remember(pagerState.currentPage, categoriesWithBooks) {
         derivedStateOf {
-            categoriesWithBooks.value[pagerState.currentPage]
+            categoriesWithBooks.value.getOrNull(pagerState.currentPage)
+                ?: categoriesWithBooks.value.firstOrNull()
         }
     }
 
@@ -156,14 +155,14 @@ fun LibraryTopBar(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         StyledText(
                             text = if (showCategoryTabs) stringResource(id = R.string.library_screen)
-                            else currentCategory.value.first.title
+                            else currentCategory.value?.first?.title.orEmpty()
                         )
 
                         if (showBookCount) {
                             Spacer(modifier = Modifier.width(6.dp))
                             StyledText(
                                 text = if (showCategoryTabs) bookCount.toString()
-                                else currentCategory.value.second.size.toString(),
+                                else (currentCategory.value?.second?.size ?: 0).toString(),
                                 modifier = Modifier
                                     .background(
                                         MaterialTheme.colorScheme.surfaceContainer,
@@ -262,7 +261,7 @@ fun LibraryTopBar(
                     ) {
                         selectBooks(
                             LibraryEvent.OnSelectBooks(
-                                books = currentCategory.value.second
+                                books = currentCategory.value?.second.orEmpty()
                             )
                         )
                     }
@@ -287,7 +286,7 @@ fun LibraryTopBar(
         ),
         customContent = {
             AnimatedVisibility(
-                visible = showCategoryTabs,
+                visible = showCategoryTabs && categoriesWithBooks.value.isNotEmpty(),
                 enter = expandVertically(),
                 exit = shrinkVertically()
             ) {

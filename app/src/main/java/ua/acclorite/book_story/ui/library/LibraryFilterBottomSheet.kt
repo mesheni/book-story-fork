@@ -60,9 +60,9 @@ fun LibraryFilterBottomSheet(
         categoriesPagerState.currentPage
     ) {
         derivedStateOf {
-            categories.filterNot {
-                if (!showDefaultCategory) it.id == -1 else false
-            }[categoriesPagerState.currentPage]
+            val visibleCategories = libraryVisibleCategories(categories, showDefaultCategory)
+            visibleCategories.getOrNull(categoriesPagerState.currentPage)
+                ?: visibleCategories.firstOrNull()
         }
     }
 
@@ -97,21 +97,22 @@ fun LibraryFilterBottomSheet(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = 18.dp)
                     ) {
+                        val category = currentCategory.value
                         LibrarySortOption(
-                            sortOrder = if (perCategorySort) currentCategory.value.sortOrder
+                            sortOrder = if (perCategorySort) category?.sortOrder ?: sortOrder
                             else sortOrder,
-                            sortOrderDescending = if (perCategorySort) currentCategory.value.sortOrderDescending
+                            sortOrderDescending = if (perCategorySort) category?.sortOrderDescending ?: sortOrderDescending
                             else sortOrderDescending,
                             onChange = { sortOrder, sortOrderDescending ->
                                 if (perCategorySort) {
-                                    updateCategory(
-                                        SettingsEvent.OnUpdateCategory(
-                                            currentCategory.value.copy(
-                                                sortOrder = sortOrder,
-                                                sortOrderDescending = sortOrderDescending
-                                            )
+                                    category?.copy(
+                                        sortOrder = sortOrder,
+                                        sortOrderDescending = sortOrderDescending
+                                    )?.let { updated ->
+                                        updateCategory(
+                                            SettingsEvent.OnUpdateCategory(updated)
                                         )
-                                    )
+                                    }
                                 } else {
                                     changeSortOrder(sortOrder)
                                     changeSortOrderDescending(sortOrderDescending)

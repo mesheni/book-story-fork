@@ -167,7 +167,13 @@ class MainActivity : AppCompatActivity() {
                 MainActivityKeyboardManager()
 
                 val initialScreen = resolvedStartScreen.collectAsStateWithLifecycle().value
-                if (settings.initialized.collectAsStateWithLifecycle().value && initialScreen != null) {
+                val settingsModelInitialized =
+                    settingsModel.initialized.collectAsStateWithLifecycle().value
+                if (
+                    settings.initialized.collectAsStateWithLifecycle().value &&
+                    settingsModelInitialized &&
+                    initialScreen != null
+                ) {
                     BookStoryTheme(
                         theme = settings.theme.value,
                         isDark = settings.darkTheme.value.isDark(),

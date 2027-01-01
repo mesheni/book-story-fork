@@ -17,6 +17,7 @@ import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import ua.acclorite.book_story.domain.model.library.Category
@@ -24,7 +25,6 @@ import ua.acclorite.book_story.domain.model.library.LibraryGrouping
 import ua.acclorite.book_story.presentation.library.LibraryEvent
 import ua.acclorite.book_story.presentation.library.recentBooks
 import ua.acclorite.book_story.presentation.library.model.LibraryLayout
-import ua.acclorite.book_story.presentation.library.model.LibrarySortOrder
 import ua.acclorite.book_story.presentation.library.model.LibraryTitlePosition
 import ua.acclorite.book_story.presentation.library.model.SelectableBook
 
@@ -44,6 +44,7 @@ fun LibraryScaffold(
     bookCount: Int,
     focusRequester: FocusRequester,
     pagerState: PagerState,
+    categorizedBooks: State<List<List<SelectableBook>>>,
     isLoading: Boolean,
     isRefreshing: Boolean,
     refreshState: PullRefreshState,
@@ -55,9 +56,6 @@ fun LibraryScaffold(
     onSelectBookForPane: (Int) -> Unit,
     categories: List<Category>,
     showDefaultCategory: Boolean,
-    perCategorySort: Boolean,
-    sortOrder: LibrarySortOrder,
-    sortOrderDescending: Boolean,
     searchVisibility: (LibraryEvent.OnSearchVisibility) -> Unit,
     selectBook: (LibraryEvent.OnSelectBook) -> Unit,
     requestFocus: (LibraryEvent.OnRequestFocus) -> Unit,
@@ -117,13 +115,8 @@ fun LibraryScaffold(
                 }
             }
             LibraryPager(
-                books = books,
+                categorizedBooks = categorizedBooks,
                 pagerState = pagerState,
-                categories = categories,
-                showDefaultCategory = showDefaultCategory,
-                perCategorySort = perCategorySort,
-                sortOrder = sortOrder,
-                sortOrderDescending = sortOrderDescending,
                 layout = layout,
                 gridSize = gridSize,
                 autoGridSize = autoGridSize,
