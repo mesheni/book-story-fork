@@ -160,43 +160,6 @@ fun ReaderTopBar(
                 }
 
                 IconButton(
-                    icon = Icons.Outlined.BookmarkAdd,
-                    contentDescription = R.string.bookmarks,
-                    disableOnClick = false,
-                    enabled = !lockMenu
-                ) {
-                    showBookmarksBottomSheet(ReaderEvent.OnShowBookmarksBottomSheet)
-                }
-
-                IconButton(
-                    icon = Icons.AutoMirrored.Outlined.Notes,
-                    contentDescription = R.string.notes,
-                    disableOnClick = false,
-                    enabled = !lockMenu
-                ) {
-                    showNotesBottomSheet(ReaderEvent.OnShowNotesBottomSheet)
-                }
-
-                IconButton(
-                    icon = Icons.Default.RecordVoiceOver,
-                    contentDescription = R.string.tts_content_desc,
-                    disableOnClick = false,
-                    enabled = !lockMenu && !isLoading
-                ) {
-                    showTtsSheet(ReaderEvent.OnShowTtsSheet)
-                }
-
-                if (book.filePath.endsWith(".pdf", ignoreCase = true)) {
-                    IconButton(
-                        icon = Icons.Default.PictureAsPdf,
-                        contentDescription = R.string.open_pdf_mode_content_desc,
-                        disableOnClick = false,
-                        enabled = !lockMenu,
-                        onClick = togglePdfMode
-                    )
-                }
-
-                IconButton(
                     icon = Icons.Default.Settings,
                     contentDescription = R.string.open_reader_settings_content_desc,
                     disableOnClick = false,
@@ -204,6 +167,41 @@ fun ReaderTopBar(
                 ) {
                     showSettingsBottomSheet(ReaderEvent.OnShowSettingsBottomSheet)
                 }
+
+                ReaderOverflowMenu(
+                    enabled = !lockMenu,
+                    items = listOfNotNull(
+                        ReaderOverflowMenuItem(
+                            icon = Icons.Outlined.BookmarkAdd,
+                            title = R.string.bookmarks,
+                            enabled = !lockMenu
+                        ) {
+                            showBookmarksBottomSheet(ReaderEvent.OnShowBookmarksBottomSheet)
+                        },
+                        ReaderOverflowMenuItem(
+                            icon = Icons.AutoMirrored.Outlined.Notes,
+                            title = R.string.notes,
+                            enabled = !lockMenu
+                        ) {
+                            showNotesBottomSheet(ReaderEvent.OnShowNotesBottomSheet)
+                        },
+                        ReaderOverflowMenuItem(
+                            icon = Icons.Default.RecordVoiceOver,
+                            title = R.string.tts_content_desc,
+                            enabled = !lockMenu && !isLoading
+                        ) {
+                            showTtsSheet(ReaderEvent.OnShowTtsSheet)
+                        },
+                        if (book.filePath.endsWith(".pdf", ignoreCase = true)) {
+                            ReaderOverflowMenuItem(
+                                icon = Icons.Default.PictureAsPdf,
+                                title = R.string.open_pdf_mode_content_desc,
+                                enabled = !lockMenu,
+                                onClick = togglePdfMode
+                            )
+                        } else null
+                    )
+                )
             },
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = Color.Transparent

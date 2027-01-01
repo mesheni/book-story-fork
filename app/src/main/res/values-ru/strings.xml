@@ -532,6 +532,7 @@
     <string name="error_content_desc">Ошибка</string>
     <string name="search_content_desc">Поиск</string>
     <string name="search_pdf">Поиск по PDF</string>
+    <string name="open_pdf_mode_content_desc">Сменить режим открытия PDF</string>
     <string name="search_pdf_hint">Найти в документе</string>
     <string name="pdf_search_no_results">Совпадений не найдено</string>
     <string name="pdf_search_error">Не удалось выполнить поиск по PDF</string>

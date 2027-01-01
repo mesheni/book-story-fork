@@ -83,50 +83,44 @@ fun PdfViewerTopBar(
                     )
                 )
             }
-            IconButton(
-                enabled = !lockMenu,
-                onClick = { showBookmarksBottomSheet(ReaderEvent.OnShowBookmarksBottomSheet) }
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.BookmarkAdd,
-                    contentDescription = androidx.compose.ui.res.stringResource(
-                        ua.acclorite.book_story.R.string.bookmarks
-                    )
-                )
-            }
-            IconButton(
-                enabled = !lockMenu,
-                onClick = { showNotesBottomSheet(ReaderEvent.OnShowNotesBottomSheet) }
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.Notes,
-                    contentDescription = androidx.compose.ui.res.stringResource(
-                        ua.acclorite.book_story.R.string.notes
-                    )
-                )
-            }
-            IconButton(
-                enabled = !lockMenu,
-                onClick = { showTtsSheet(ReaderEvent.OnShowTtsSheet) }
-            ) {
-                Icon(
-                    imageVector = Icons.Default.RecordVoiceOver,
-                    contentDescription = androidx.compose.ui.res.stringResource(
-                        ua.acclorite.book_story.R.string.tts_content_desc
-                    )
-                )
-            }
             StyledText(
                 text = if (pageCount > 0) "${page + 1} / $pageCount" else "",
                 modifier = Modifier.clickable(enabled = !lockMenu && pageCount > 0, onClick = showPageDialog),
                 style = MaterialTheme.typography.labelLarge
             )
-            IconButton(
+            ReaderOverflowMenu(
                 enabled = !lockMenu,
-                onClick = { showPdfModeDialog(ReaderEvent.OnShowPdfModeDialog) }
-            ) {
-                Icon(Icons.Default.TextSnippet, contentDescription = null)
-            }
+                items = listOf(
+                    ReaderOverflowMenuItem(
+                        icon = Icons.Outlined.BookmarkAdd,
+                        title = ua.acclorite.book_story.R.string.bookmarks,
+                        enabled = !lockMenu
+                    ) {
+                        showBookmarksBottomSheet(ReaderEvent.OnShowBookmarksBottomSheet)
+                    },
+                    ReaderOverflowMenuItem(
+                        icon = Icons.AutoMirrored.Outlined.Notes,
+                        title = ua.acclorite.book_story.R.string.notes,
+                        enabled = !lockMenu
+                    ) {
+                        showNotesBottomSheet(ReaderEvent.OnShowNotesBottomSheet)
+                    },
+                    ReaderOverflowMenuItem(
+                        icon = Icons.Default.RecordVoiceOver,
+                        title = ua.acclorite.book_story.R.string.tts_content_desc,
+                        enabled = !lockMenu
+                    ) {
+                        showTtsSheet(ReaderEvent.OnShowTtsSheet)
+                    },
+                    ReaderOverflowMenuItem(
+                        icon = Icons.Default.TextSnippet,
+                        title = ua.acclorite.book_story.R.string.open_pdf_mode_content_desc,
+                        enabled = !lockMenu
+                    ) {
+                        showPdfModeDialog(ReaderEvent.OnShowPdfModeDialog)
+                    }
+                )
+            )
         }
     )
 }
