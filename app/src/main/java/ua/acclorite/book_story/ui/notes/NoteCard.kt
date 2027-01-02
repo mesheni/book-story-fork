@@ -64,9 +64,9 @@ fun NoteCard(
     onSave: (Note) -> Unit,
     onDelete: () -> Unit,
     onToggleFavorite: () -> Unit,
-    onCreateFlashcard: () -> Unit,
-    onCreateDictionary: () -> Unit,
-    onShareQuoteImage: () -> Unit,
+    onCreateFlashcard: (Note) -> Unit,
+    onCreateDictionary: (Note) -> Unit,
+    onShareQuoteImage: (Note) -> Unit,
     onTagClick: (String) -> Unit
 ) {
     var editing by remember(note.id) { mutableStateOf(false) }
@@ -82,6 +82,13 @@ fun NoteCard(
         favorite = note.favorite
         editing = true
     }
+
+    fun editedNote(): Note = note.copy(
+        note = comment.trim(),
+        tags = parseNoteTags(tagsText),
+        color = color,
+        favorite = favorite
+    )
 
     Surface(
         modifier = Modifier
@@ -220,14 +227,7 @@ fun NoteCard(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         TextButton(onClick = {
-                            onSave(
-                                note.copy(
-                                    note = comment.trim(),
-                                    tags = parseNoteTags(tagsText),
-                                    color = color,
-                                    favorite = favorite
-                                )
-                            )
+                            onSave(editedNote())
                             editing = false
                         }) {
                             Text(stringResource(R.string.note_save))
@@ -244,13 +244,13 @@ fun NoteCard(
                                 color = MaterialTheme.colorScheme.error
                             )
                         }
-                        TextButton(onClick = onCreateFlashcard) {
+                        TextButton(onClick = { onCreateFlashcard(editedNote()) }) {
                             Text(stringResource(R.string.notes_create_flashcard))
                         }
-                        TextButton(onClick = onCreateDictionary) {
+                        TextButton(onClick = { onCreateDictionary(editedNote()) }) {
                             Text(stringResource(R.string.notes_create_dictionary))
                         }
-                        TextButton(onClick = onShareQuoteImage) {
+                        TextButton(onClick = { onShareQuoteImage(editedNote()) }) {
                             Text(stringResource(R.string.notes_share_quote_image))
                         }
                     }

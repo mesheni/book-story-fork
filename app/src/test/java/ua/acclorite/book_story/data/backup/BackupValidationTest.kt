@@ -118,6 +118,14 @@ class BackupValidationTest {
                 schemaWithStudy
             )
         }
+        // Missing mandatory tables (notes/bookmarks) is a corrupt backup and
+        // must be rejected instead of wiping existing data.
+        assertThrows(IllegalArgumentException::class.java) {
+            validateBackupTables(
+                mapOf("BookEntity" to listOf(row(1))),
+                schemaWithStudy
+            )
+        }
     }
 
     @Test fun rejectsWrongValueTypesAndDuplicateIds() {

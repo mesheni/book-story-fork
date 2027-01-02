@@ -22,7 +22,9 @@ import ua.acclorite.book_story.ui.search.LibrarySearchContent
 
 @Parcelize
 data class LibrarySearchScreen(
-    val initialQuery: String = ""
+    val initialQuery: String = "",
+    /** Identifies this navigation instance so returning from a book keeps state. */
+    val sessionKey: String = ""
 ) : Screen, Parcelable {
 
     @Composable
@@ -31,7 +33,7 @@ data class LibrarySearchScreen(
         val state by model.state.collectAsStateWithLifecycle()
         val navigator = LocalNavigator.current
 
-        LaunchedEffect(initialQuery) { model.onScreenStarted(initialQuery) }
+        LaunchedEffect(sessionKey) { model.onScreenStarted(sessionKey, initialQuery) }
 
         LibrarySearchContent(
             state = state,

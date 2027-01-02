@@ -6,6 +6,7 @@
 
 package ua.acclorite.book_story.data.parser.text
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.yield
 import org.jsoup.Jsoup
 import org.jsoup.parser.Parser
@@ -38,14 +39,16 @@ class HtmlTextParser @Inject constructor(
                 readerText.filterIsInstance<ReaderText.Chapter>().isEmpty()
             ) {
                 logE(TAG, "Could not extract text from HTML.")
-                return emptyList()
+                throw IllegalStateException("Could not extract text from HTML.")
             }
 
             logI(TAG, "Successfully finished HTML parsing.")
             readerText
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logE(TAG, "Could not parse text with message: ${e.message}.")
-            emptyList()
+            throw IllegalStateException("Could not parse HTML: ${e.message}", e)
         }
     }
 }

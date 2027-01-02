@@ -9,6 +9,7 @@
 package ua.acclorite.book_story.data.parser.text
 
 import androidx.core.net.toUri
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -51,7 +52,9 @@ class EpubTextParser @Inject constructor(
             var readerText = listOf<ReaderText>()
 
             val rawFile = cachedFile.rawFile
-            if (rawFile == null || !rawFile.exists() || !rawFile.canRead()) return emptyList()
+            if (rawFile == null || !rawFile.exists() || !rawFile.canRead()) {
+                throw IllegalStateException("EPUB file does not exist or is not readable.")
+            }
 
             withContext(Dispatchers.IO) {
                 ZipFile(rawFile).use { zip ->
@@ -90,14 +93,16 @@ class EpubTextParser @Inject constructor(
                 readerText.filterIsInstance<ReaderText.Chapter>().isEmpty()
             ) {
                 logE(TAG, "Could not extract text from EPUB.")
-                return emptyList()
+                throw IllegalStateException("Could not extract text from EPUB.")
             }
 
             logI(TAG, "Successfully finished EPUB parsing.")
             readerText
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logE(TAG, "Could not parse text with message: ${e.message}.")
-            emptyList()
+            throw IllegalStateException("Could not parse EPUB: ${e.message}", e)
         } finally {
             // rawFile is a full copy of the book in cacheDir, created for this
             // CachedFile only; images are already decoded at this point

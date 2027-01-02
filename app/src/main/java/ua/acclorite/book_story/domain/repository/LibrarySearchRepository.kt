@@ -15,9 +15,9 @@ interface LibrarySearchRepository {
 
     suspend fun deleteForBook(bookId: Int)
 
-    suspend fun deleteBooksNotIn(bookIds: List<Int>)
+    suspend fun deleteBooksNotIn()
 
     suspend fun clear()
 
-    suspend fun searchByTerm(term: String, limit: Int = 2000): List<BookSearchIndexEntry>
+    suspend fun searchByTerms(terms: List<String>, limit: Int = 2000): List<BookSearchIndexEntry>
 }

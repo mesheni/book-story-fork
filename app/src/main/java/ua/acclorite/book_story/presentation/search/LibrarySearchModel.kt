@@ -38,6 +38,7 @@ class LibrarySearchModel @Inject constructor(
     val state: StateFlow<LibrarySearchState> = _state.asStateFlow()
 
     private var searchJob: Job? = null
+    private var currentSessionKey: String? = null
 
     init {
         indexer.requestIndex()
@@ -55,12 +56,15 @@ class LibrarySearchModel @Inject constructor(
     }
 
     /**
-     * Called when the search screen enters composition. The ViewModel is
-     * activity-scoped, so reset the query and refresh results against the
-     * current index (and request an index pass if needed) on every visit.
+     * Called when the search screen enters composition. A new navigation
+     * session resets the query from the library search field; returning to the
+     * same session (e.g. after opening a result and pressing Back) keeps the
+     * user's query and results intact and only refreshes the index.
      */
-    fun onScreenStarted(initialQuery: String) {
+    fun onScreenStarted(sessionKey: String, initialQuery: String) {
         indexer.requestIndex()
+        if (sessionKey.isNotEmpty() && sessionKey == currentSessionKey) return
+        currentSessionKey = sessionKey
         searchJob?.cancel()
         _state.value = LibrarySearchState(
             query = initialQuery,

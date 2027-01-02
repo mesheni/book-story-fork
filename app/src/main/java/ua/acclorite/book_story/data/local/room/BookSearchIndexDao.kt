@@ -10,7 +10,9 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Transaction
+import androidx.sqlite.db.SupportSQLiteQuery
 import ua.acclorite.book_story.data.local.dto.BookSearchIndexEntity
 
 @Dao
@@ -18,18 +20,15 @@ interface BookSearchIndexDao {
     @Query("SELECT signature FROM BookSearchIndexEntity WHERE bookId = :bookId LIMIT 1")
     suspend fun getSignature(bookId: Int): String?
 
-    @Query(
-        "SELECT * FROM BookSearchIndexEntity " +
-            "WHERE locationType IN ('TEXT', 'PDF_PAGE') " +
-            "AND instr(normalizedText, :term) > 0 LIMIT :limit"
-    )
-    suspend fun searchByTerm(term: String, limit: Int): List<BookSearchIndexEntity>
+    @RawQuery
+    suspend fun searchRaw(query: SupportSQLiteQuery): List<BookSearchIndexEntity>
 
     @Query("DELETE FROM BookSearchIndexEntity WHERE bookId = :bookId")
     suspend fun deleteForBook(bookId: Int)
 
-    @Query("DELETE FROM BookSearchIndexEntity WHERE bookId NOT IN (:bookIds)")
-    suspend fun deleteNotIn(bookIds: List<Int>)
+    /** Uses a subquery instead of bind arguments so libraries >999 books still work. */
+    @Query("DELETE FROM BookSearchIndexEntity WHERE bookId NOT IN (SELECT id FROM BookEntity)")
+    suspend fun deleteNotInBooks()
 
     @Query("DELETE FROM BookSearchIndexEntity")
     suspend fun deleteAll()

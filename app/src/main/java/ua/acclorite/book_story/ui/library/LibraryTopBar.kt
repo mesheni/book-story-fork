@@ -224,7 +224,12 @@ fun LibraryTopBar(
                         contentDescription = R.string.library_search_in_books,
                         disableOnClick = false,
                     ) {
-                        navigator.push(ua.acclorite.book_story.presentation.search.LibrarySearchScreen(initialQuery = searchQuery))
+                        navigator.push(
+                            ua.acclorite.book_story.presentation.search.LibrarySearchScreen(
+                                initialQuery = searchQuery,
+                                sessionKey = java.util.UUID.randomUUID().toString()
+                            )
+                        )
                     }
                     NavigatorIconButton()
                 },

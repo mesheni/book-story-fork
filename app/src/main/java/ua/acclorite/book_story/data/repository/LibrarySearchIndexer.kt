@@ -6,8 +6,6 @@
 
 package ua.acclorite.book_story.data.repository
 
-import android.content.Context
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +29,6 @@ import ua.acclorite.book_story.domain.model.search.normalizeSearchText
 import ua.acclorite.book_story.domain.repository.BookRepository
 import ua.acclorite.book_story.domain.repository.LibrarySearchRepository
 import ua.acclorite.book_story.domain.use_case.book.GetPdfPageTextsUseCase
-import ua.acclorite.book_story.domain.use_case.book.GetTextUseCase
 import ua.acclorite.book_story.domain.use_case.search.searchLibraryEntries
 import ua.acclorite.book_story.domain.use_case.search.searchQueryTerms
 import javax.inject.Inject
@@ -45,14 +42,14 @@ import javax.inject.Singleton
 @Singleton
 class LibrarySearchIndexer @Inject constructor(
     private val bookRepository: BookRepository,
-    private val getTextUseCase: GetTextUseCase,
     private val getPdfPageTextsUseCase: GetPdfPageTextsUseCase,
-    private val searchRepository: LibrarySearchRepository,
-    @ApplicationContext private val context: Context
+    private val searchRepository: LibrarySearchRepository
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val indexMutex = Mutex()
+    private val requestLock = Any()
     private var indexJob: Job? = null
+    private var rerunRequested = false
 
     private val _state = MutableStateFlow(LibraryIndexState())
     val state: StateFlow<LibraryIndexState> = _state.asStateFlow()
@@ -60,11 +57,38 @@ class LibrarySearchIndexer @Inject constructor(
     private val _revision = MutableStateFlow(0L)
     val revision: StateFlow<Long> = _revision.asStateFlow()
 
-    /** Starts a background pass if one is not already running. */
+    /**
+     * Starts a background pass. Requests arriving while a pass is running are
+     * not dropped: they schedule one more pass so books imported meanwhile are
+     * indexed as well.
+     */
     fun requestIndex() {
-        synchronized(this) {
-            if (indexJob?.isActive == true) return
-            indexJob = scope.launch { runCatching { ensureIndexed() } }
+        synchronized(requestLock) {
+            if (indexJob?.isActive == true) {
+                rerunRequested = true
+                return
+            }
+            rerunRequested = true
+            indexJob = scope.launch { runIndexLoop() }
+        }
+    }
+
+    private suspend fun runIndexLoop() {
+        while (true) {
+            val shouldRun = synchronized(requestLock) {
+                val run = rerunRequested
+                rerunRequested = false
+                run
+            }
+            if (!shouldRun) break
+            runCatching { ensureIndexed() }
+        }
+        synchronized(requestLock) {
+            indexJob = null
+            if (rerunRequested) {
+                rerunRequested = false
+                indexJob = scope.launch { runIndexLoop() }
+            }
         }
     }
 
@@ -72,7 +96,7 @@ class LibrarySearchIndexer @Inject constructor(
         indexMutex.withLock {
             if (_state.value.indexing) return
             val books = bookRepository.searchBooks("").getOrNull() ?: return
-            searchRepository.deleteBooksNotIn(books.map { it.id })
+            searchRepository.deleteBooksNotIn()
             _state.value = LibraryIndexState(
                 indexing = true,
                 indexed = 0,
@@ -96,6 +120,7 @@ class LibrarySearchIndexer @Inject constructor(
                     } catch (cancel: CancellationException) {
                         throw cancel
                     } catch (_: Exception) {
+                        // Extraction failed: keep no signature so the book is retried later.
                         failed++
                     }
                     indexed++
@@ -111,12 +136,11 @@ class LibrarySearchIndexer @Inject constructor(
     suspend fun search(query: String, limit: Int = 100): List<LibrarySearchResult> {
         val terms = searchQueryTerms(query)
         if (terms.isEmpty()) return emptyList()
-        val primary = terms.maxByOrNull { it.length } ?: return emptyList()
-        val entries = searchRepository.searchByTerm(primary, 2000)
+        val entries = searchRepository.searchByTerms(terms, 2000)
         if (entries.isEmpty()) return emptyList()
         val books = bookRepository.searchBooks("").getOrNull().orEmpty().associateBy { it.id }
         return searchLibraryEntries(entries, books, query, limit) { book ->
-            book.author.asString(context).trim()
+            book.author.getAsString().orEmpty().trim()
         }
     }
 
@@ -136,7 +160,9 @@ class LibrarySearchIndexer @Inject constructor(
                 )
             }
         } else {
-            val text: List<ReaderText> = getTextUseCase(book.id)
+            // Use the Result API directly: parser failures must throw so the
+            // book is not marked as successfully indexed.
+            val text: List<ReaderText> = bookRepository.getText(book.id).getOrThrow()
             val chunks = mutableListOf<BookSearchIndexEntry>()
             var chapterTitle: String? = null
             text.forEachIndexed { index, item ->

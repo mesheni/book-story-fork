@@ -72,6 +72,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ua.acclorite.book_story.R
+import ua.acclorite.book_story.data.export.copyPendingExportTo
+import ua.acclorite.book_story.data.export.createPendingExportFile
+import ua.acclorite.book_story.data.export.deletePendingExportFile
 import ua.acclorite.book_story.domain.model.library.Book
 import ua.acclorite.book_story.domain.model.note.Note
 import ua.acclorite.book_story.domain.model.note.normalizeNoteTag
@@ -79,6 +82,7 @@ import ua.acclorite.book_story.domain.model.note.noteColorKey
 import ua.acclorite.book_story.domain.use_case.note.NotesExportTemplate
 import ua.acclorite.book_story.domain.use_case.note.filterLibraryNotes
 import ua.acclorite.book_story.presentation.notes.NotesExportPayload
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -124,21 +128,33 @@ fun NotesContent(
     var showColorNames by rememberSaveable { mutableStateOf(false) }
     var showExport by rememberSaveable { mutableStateOf(false) }
     var exportTemplate by remember { mutableStateOf(NotesExportTemplate.STANDARD) }
-    var pendingExport by remember { mutableStateOf<NotesExportPayload?>(null) }
+    // Path to the prepared export temp file; saved so the pending export can be
+    // recovered if Android recreates the Activity while the picker is open.
+    var pendingExportPath by rememberSaveable { mutableStateOf<String?>(null) }
 
     val saveLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/markdown")
     ) { uri ->
-        val payload = pendingExport
-        pendingExport = null
-        if (uri == null || payload == null) return@rememberLauncherForActivityResult
+        val path = pendingExportPath
+        pendingExportPath = null
+        if (uri == null) {
+            if (path != null) {
+                scope.launch(Dispatchers.IO) { deletePendingExportFile(File(path)) }
+            }
+            return@rememberLauncherForActivityResult
+        }
+        if (path.isNullOrBlank()) {
+            scope.launch { snackbarHostState.showSnackbar(actionError) }
+            return@rememberLauncherForActivityResult
+        }
         scope.launch {
             val written = withContext(Dispatchers.IO) {
                 runCatching {
+                    val file = File(path)
                     context.contentResolver.openOutputStream(uri)?.use { output ->
-                        output.write(payload.content.toByteArray(Charsets.UTF_8))
+                        copyPendingExportTo(file, output)
                     } ?: error("Unable to open output stream")
-                }.isSuccess
+                }.also { deletePendingExportFile(File(path)) }.isSuccess
             }
             if (!written) snackbarHostState.showSnackbar(actionError)
         }
@@ -211,7 +227,20 @@ fun NotesContent(
                 snackbarHostState.showSnackbar(nothingToExport)
                 return@launch
             }
-            pendingExport = payload
+            pendingExportPath?.let { oldPath ->
+                withContext(Dispatchers.IO) { deletePendingExportFile(File(oldPath)) }
+                pendingExportPath = null
+            }
+            val tempFile = withContext(Dispatchers.IO) {
+                runCatching {
+                    createPendingExportFile(File(context.cacheDir, "notes"), payload.content)
+                }.getOrNull()
+            }
+            if (tempFile == null) {
+                snackbarHostState.showSnackbar(actionError)
+                return@launch
+            }
+            pendingExportPath = tempFile.absolutePath
             saveLauncher.launch(payload.fileName)
         }
     }
@@ -576,23 +605,23 @@ fun NotesContent(
                                     onToggleFavorite(note, !note.favorite).onFailure { showFailure() }
                                 }
                             },
-                            onCreateFlashcard = {
+                            onCreateFlashcard = { edited ->
                                 scope.launch {
-                                    onCreateFlashcard(note)
+                                    onCreateFlashcard(edited)
                                         .onSuccess { snackbarHostState.showSnackbar(flashcardCreated) }
                                         .onFailure { showFailure() }
                                 }
                             },
-                            onCreateDictionary = {
+                            onCreateDictionary = { edited ->
                                 scope.launch {
-                                    onCreateDictionary(note)
+                                    onCreateDictionary(edited)
                                         .onSuccess { snackbarHostState.showSnackbar(dictionaryCreated) }
                                         .onFailure { showFailure() }
                                 }
                             },
-                            onShareQuoteImage = {
+                            onShareQuoteImage = { edited ->
                                 scope.launch {
-                                    onShareQuoteImage(note)
+                                    onShareQuoteImage(edited)
                                         .onSuccess { uri -> shareFile(uri, "image/png") }
                                         .onFailure { showFailure() }
                                 }

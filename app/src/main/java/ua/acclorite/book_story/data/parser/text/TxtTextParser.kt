@@ -6,6 +6,7 @@
 
 package ua.acclorite.book_story.data.parser.text
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
@@ -84,14 +85,16 @@ class TxtTextParser @Inject constructor(
                 readerText.filterIsInstance<ReaderText.Chapter>().isEmpty()
             ) {
                 logE(TAG, "Could not extract text from TXT.")
-                return emptyList()
+                throw IllegalStateException("Could not extract text from TXT.")
             }
 
             logI(TAG, "Successfully finished TXT parsing.")
             readerText
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logE(TAG, "Could not parse text with message: ${e.message}.")
-            emptyList()
+            throw IllegalStateException("Could not parse TXT: ${e.message}", e)
         }
     }
 

@@ -23,6 +23,7 @@ import ua.acclorite.book_story.domain.model.reader.ReaderText
 import ua.acclorite.book_story.domain.repository.BookRepository
 import ua.acclorite.book_story.domain.service.FileProvider
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 
 @Singleton
@@ -33,7 +34,8 @@ class BookRepositoryImpl @Inject constructor(
     private val coverParser: CoverParser,
     private val textParser: TextParser,
     private val fileProvider: FileProvider,
-    private val snapshots: ExternalPdfSnapshotStore
+    private val snapshots: ExternalPdfSnapshotStore,
+    private val searchIndexer: Provider<LibrarySearchIndexer>
 ) : BookRepository {
 
     override suspend fun searchBooks(query: String): Result<List<Book>> = runCatching {
@@ -101,6 +103,9 @@ class BookRepositoryImpl @Inject constructor(
         withContext(Dispatchers.IO) {
             database.bookDao.insertBook(bookMapper.toBookEntity(book))
         }
+        // Index the new book in the background; if a pass is running, the
+        // indexer queues another pass instead of dropping this request.
+        searchIndexer.get().requestIndex()
     }
 
     override suspend fun updateBook(book: Book): Result<Unit> = runCatching {

@@ -153,7 +153,7 @@ class PdfTextParser @Inject constructor(
                 readerText.filterIsInstance<ReaderText.Chapter>().isEmpty()
             ) {
                 logE(TAG, "Could not extract text from PDF.")
-                return emptyList()
+                throw IllegalStateException("Could not extract text from PDF.")
             }
 
             logI(TAG, "Successfully finished PDF parsing.")
@@ -162,7 +162,7 @@ class PdfTextParser @Inject constructor(
             throw e
         } catch (e: Exception) {
             logE(TAG, "Could not parse text with message: ${e.message}.")
-            emptyList()
+            throw IllegalStateException("Could not parse PDF: ${e.message}", e)
         }
     }
 }

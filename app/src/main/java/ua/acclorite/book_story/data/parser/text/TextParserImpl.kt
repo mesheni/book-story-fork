@@ -31,7 +31,7 @@ class TextParserImpl @Inject constructor(
     override suspend fun parse(cachedFile: CachedFile, onProgress: (Float) -> Unit): List<ReaderText> {
         if (!cachedFile.canAccess()) {
             logE(TAG, "File does not exist or no read access is granted.")
-            return emptyList()
+            throw IllegalStateException("File does not exist or no read access is granted.")
         }
 
         val fileFormat = ".${cachedFile.name.substringAfterLast(".")}".lowercase().trim()
@@ -71,7 +71,7 @@ class TextParserImpl @Inject constructor(
 
                 else -> {
                     logE(TAG, "Wrong file format, could not find supported extension.")
-                    emptyList()
+                    throw IllegalArgumentException("Unsupported file format: $fileFormat")
                 }
             }
         }
@@ -84,22 +84,25 @@ class TextParserImpl @Inject constructor(
     ): List<ReaderText> {
         if (!cachedFile.canAccess()) {
             logE(TAG, "File does not exist or no read access is granted.")
-            return emptyList()
+            throw IllegalStateException("File does not exist or no read access is granted.")
         }
         val lowerName = cachedFile.name.lowercase().trim()
         if (!lowerName.endsWith(".fb2.zip") && !lowerName.endsWith(".zip")) {
             return parse(cachedFile, onProgress)
         }
         return withContext(Dispatchers.IO) {
-            val rawFile = cachedFile.rawFile ?: return@withContext emptyList()
+            val rawFile = cachedFile.rawFile
+                ?: throw IllegalStateException("Unable to read archive file.")
             try {
                 val entries = ZipFb2Reader.readFb2Entries(rawFile)
                 val entry = entries.firstOrNull { it.name == archiveEntry }
-                    ?: return@withContext emptyList()
+                    ?: throw IllegalStateException("Archive entry not found: $archiveEntry")
                 xmlTextParser.parseXmlStream(ByteArrayInputStream(entry.bytes))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logE(TAG, "Could not parse archive entry with message: ${e.message}.")
-                emptyList()
+                throw IllegalStateException("Could not parse archive entry: ${e.message}", e)
             } finally {
                 rawFile.delete()
             }

@@ -6,6 +6,7 @@
 
 package ua.acclorite.book_story.data.parser.text
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.yield
 import org.jsoup.Jsoup
 import org.jsoup.parser.Parser
@@ -31,7 +32,8 @@ class XmlTextParser @Inject constructor(
 
     suspend fun parseXmlStream(stream: InputStream?): List<ReaderText> {
         return try {
-            val readerText = stream?.use { input ->
+            if (stream == null) throw IllegalStateException("XML file could not be opened.")
+            val readerText = stream.use { input ->
                 documentParser.parseDocument(Jsoup.parse(input, null, "", Parser.xmlParser()))
             }
 
@@ -43,14 +45,16 @@ class XmlTextParser @Inject constructor(
                 readerText.filterIsInstance<ReaderText.Chapter>().isEmpty()
             ) {
                 logE(TAG, "Could not extract text from XML.")
-                return emptyList()
+                throw IllegalStateException("Could not extract text from XML.")
             }
 
             logI(TAG, "Successfully finished XML parsing.")
             readerText
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logE(TAG, "Could not parse text with message: ${e.message}.")
-            emptyList()
+            throw IllegalStateException("Could not parse XML: ${e.message}", e)
         }
     }
 }

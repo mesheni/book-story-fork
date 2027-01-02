@@ -33,6 +33,7 @@ import ua.acclorite.book_story.domain.model.study.StudyCardKind
 import ua.acclorite.book_story.domain.repository.BookRepository
 import ua.acclorite.book_story.domain.repository.NoteRepository
 import ua.acclorite.book_story.domain.repository.StudyCardRepository
+import ua.acclorite.book_story.domain.use_case.book.GetTextUseCase
 import ua.acclorite.book_story.domain.use_case.note.ExportNotesUseCase
 import ua.acclorite.book_story.domain.use_case.note.NotesExportEntry
 import ua.acclorite.book_story.domain.use_case.note.NotesExportOptions
@@ -51,6 +52,7 @@ class NotesModel @Inject constructor(
     private val studyCardRepository: StudyCardRepository,
     private val bookRepository: BookRepository,
     private val exportNotesUseCase: ExportNotesUseCase,
+    private val getTextUseCase: GetTextUseCase,
     private val application: Application
 ) : ViewModel() {
 
@@ -126,7 +128,11 @@ class NotesModel @Inject constructor(
                     book = book,
                     author = book.author.asString(application),
                     notes = bookNotes.sortedByDescending { it.createdAt },
-                    text = emptyList(),
+                    // Load the book text so chapter locations and Obsidian
+                    // chapter fragment links resolve for library exports too.
+                    text = if (bookNotes.any { it.segments.isNotEmpty() }) {
+                        getTextUseCase(book.id)
+                    } else emptyList(),
                     pdfPageLabel = { page ->
                         application.getString(R.string.note_pdf_page, page + 1)
                     }

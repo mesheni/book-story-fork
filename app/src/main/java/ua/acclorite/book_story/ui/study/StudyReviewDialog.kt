@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import ua.acclorite.book_story.R
 import ua.acclorite.book_story.domain.model.study.StudyCard
+import ua.acclorite.book_story.domain.model.study.reviewQueueAfter
 
 @Composable
 fun StudyReviewDialog(
@@ -32,9 +33,12 @@ fun StudyReviewDialog(
     onReview: (StudyCard, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var index by remember(cards) { mutableStateOf(0) }
+    // Cards answered "Again" are moved to the end of the queue instead of
+    // being skipped; the review ends only when every card was marked known.
+    var queue by remember(cards) { mutableStateOf(cards) }
     var revealed by remember(cards) { mutableStateOf(false) }
-    val card = cards.getOrNull(index)
+    var knownCards by remember(cards) { mutableStateOf(0) }
+    val card = queue.firstOrNull()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -45,7 +49,7 @@ fun StudyReviewDialog(
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "${index + 1} / ${cards.size}",
+                        text = "${knownCards + 1} / ${cards.size}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -95,7 +99,7 @@ fun StudyReviewDialog(
                             onClick = {
                                 onReview(card, false)
                                 revealed = false
-                                index++
+                                queue = reviewQueueAfter(queue, card, known = false)
                             }
                         ) {
                             Text(stringResource(R.string.study_review_again))
@@ -104,7 +108,8 @@ fun StudyReviewDialog(
                             onClick = {
                                 onReview(card, true)
                                 revealed = false
-                                index++
+                                knownCards++
+                                queue = reviewQueueAfter(queue, card, known = true)
                             }
                         ) {
                             Text(stringResource(R.string.study_review_known))
