@@ -33,6 +33,7 @@ class BackupDatabaseRestorer @Inject constructor(private val database: BookDatab
             val schema = schema()
             validateBackupTables(tables, schema)
             db.execSQL("DELETE FROM `PdfPageTextEntity`")
+            db.execSQL("DELETE FROM `BookSearchIndexEntity`")
             BackupSnapshotReader.TABLES.asReversed().forEach { db.execSQL("DELETE FROM `$it`") }
             BackupSnapshotReader.TABLES.forEach { table ->
                 val columns = schema.getValue(table).keys.toList()
@@ -40,7 +41,7 @@ class BackupDatabaseRestorer @Inject constructor(private val database: BookDatab
                 val placeholders = columns.joinToString(",") { "?" }
                 val statement = db.compileStatement("INSERT INTO `$table` ($names) VALUES ($placeholders)")
                 try {
-                    tables.getValue(table).forEach { row ->
+                    tables[table].orEmpty().forEach { row ->
                         statement.clearBindings()
                         columns.forEachIndexed { index, column ->
                             when (val value = row[column] ?: BackupValue.Null) {

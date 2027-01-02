@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import ua.acclorite.book_story.core.crash.CrashHandler
 import ua.acclorite.book_story.data.backup.BackupScheduler
+import ua.acclorite.book_story.data.repository.LibrarySearchIndexer
 import ua.acclorite.book_story.data.settings.SettingsManager
 import ua.acclorite.book_story.data.update.UpdateManager
 import java.io.File
@@ -42,6 +43,9 @@ class Application : Application() {
     @Inject
     lateinit var updateManager: UpdateManager
 
+    @Inject
+    lateinit var searchIndexer: LibrarySearchIndexer
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
@@ -53,6 +57,7 @@ class Application : Application() {
             settings.initialized.first { it }
             backupScheduler.sync()
             updateManager.checkIfDue()
+            searchIndexer.requestIndex()
         }
     }
 

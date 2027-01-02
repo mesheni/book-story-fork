@@ -16,6 +16,7 @@ import androidx.room.migration.AutoMigrationSpec
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import ua.acclorite.book_story.data.local.dto.BookEntity
+import ua.acclorite.book_story.data.local.dto.BookSearchIndexEntity
 import ua.acclorite.book_story.data.local.dto.BookmarkEntity
 import ua.acclorite.book_story.data.local.dto.CategoryEntity
 import ua.acclorite.book_story.data.local.dto.ColorPresetEntity
@@ -23,6 +24,7 @@ import ua.acclorite.book_story.data.local.dto.HistoryEntity
 import ua.acclorite.book_story.data.local.dto.NoteEntity
 import ua.acclorite.book_story.data.local.dto.PdfPageTextEntity
 import ua.acclorite.book_story.data.local.dto.ReadingSessionEntity
+import ua.acclorite.book_story.data.local.dto.StudyCardEntity
 import java.io.File
 
 @Database(
@@ -34,9 +36,11 @@ import java.io.File
         ReadingSessionEntity::class,
         PdfPageTextEntity::class,
         NoteEntity::class,
-        BookmarkEntity::class
+        BookmarkEntity::class,
+        StudyCardEntity::class,
+        BookSearchIndexEntity::class
     ],
-    version = 25,
+    version = 26,
     autoMigrations = [
         AutoMigration(1, 2),
         AutoMigration(2, 3),
@@ -65,6 +69,8 @@ abstract class BookDatabase : RoomDatabase() {
     abstract val pdfPageTextDao: PdfPageTextDao
     abstract val noteDao: NoteDao
     abstract val bookmarkDao: BookmarkDao
+    abstract val studyCardDao: StudyCardDao
+    abstract val bookSearchIndexDao: BookSearchIndexDao
 }
 
 @Suppress("ClassName")
@@ -415,6 +421,62 @@ object DatabaseHelper {
         }
     }
 
+    /**
+     * Adds note tags/favorite and the 1.9.3 study-card and full-text search
+     * tables. New note columns are nullable so v25 backups stay restorable.
+     */
+    fun applyMigration25To26(execSql: (String) -> Unit) {
+        execSql("ALTER TABLE NoteEntity ADD COLUMN tagsJson TEXT")
+        execSql("ALTER TABLE NoteEntity ADD COLUMN favorite INTEGER")
+        execSql(
+            """
+            CREATE TABLE IF NOT EXISTS `StudyCardEntity` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `kind` TEXT NOT NULL,
+                `bookId` INTEGER,
+                `noteId` INTEGER,
+                `front` TEXT NOT NULL,
+                `back` TEXT NOT NULL,
+                `context` TEXT NOT NULL,
+                `tagsJson` TEXT,
+                `createdAt` INTEGER NOT NULL,
+                `updatedAt` INTEGER NOT NULL,
+                `reviewCount` INTEGER NOT NULL,
+                `knownCount` INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        execSql(
+            "CREATE INDEX IF NOT EXISTS `index_StudyCardEntity_bookId` ON `StudyCardEntity` (`bookId`)"
+        )
+        execSql(
+            "CREATE INDEX IF NOT EXISTS `index_StudyCardEntity_noteId` ON `StudyCardEntity` (`noteId`)"
+        )
+        execSql(
+            """
+            CREATE TABLE IF NOT EXISTS `BookSearchIndexEntity` (
+                `bookId` INTEGER NOT NULL,
+                `locationType` TEXT NOT NULL,
+                `locationValue` INTEGER NOT NULL,
+                `text` TEXT NOT NULL,
+                `normalizedText` TEXT NOT NULL,
+                `chapterTitle` TEXT,
+                `signature` TEXT NOT NULL,
+                PRIMARY KEY(`bookId`, `locationType`, `locationValue`)
+            )
+            """.trimIndent()
+        )
+        execSql(
+            "CREATE INDEX IF NOT EXISTS `index_BookSearchIndexEntity_bookId` ON `BookSearchIndexEntity` (`bookId`)"
+        )
+    }
+
+    val MANUAL_MIGRATION_25_26 = object : Migration(25, 26) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            applyMigration25To26(database::execSQL)
+        }
+    }
+
     val MANUAL_MIGRATIONS: Array<Migration>
         get() = arrayOf(
             MANUAL_MIGRATION_2_3, // creates LanguageHistoryEntity table(if does not exist)
@@ -431,6 +493,7 @@ object DatabaseHelper {
             MANUAL_MIGRATION_21_22, // content hash and FB2.ZIP archive entry
             MANUAL_MIGRATION_22_23, // index contentHash for exact duplicate lookup
             MANUAL_MIGRATION_23_24, // series, tags and remaining reading estimate
-            MANUAL_MIGRATION_24_25 // reading vs listening session activity
+            MANUAL_MIGRATION_24_25, // reading vs listening session activity
+            MANUAL_MIGRATION_25_26 // note tags/favorite, study cards, library search index
         )
 }

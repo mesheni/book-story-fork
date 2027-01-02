@@ -75,7 +75,12 @@ import ua.acclorite.book_story.ui.reader.TtsBottomSheet
 import kotlin.math.roundToInt
 
 @Parcelize
-data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parcelable {
+data class ReaderScreen(
+    val bookId: Int,
+    val noteId: Int? = null,
+    val textItemIndex: Int? = null,
+    val pdfPage: Int? = null
+) : Screen, Parcelable {
 
     companion object {
         const val CHAPTERS_DRAWER = "chapters_drawer"
@@ -113,6 +118,52 @@ data class ReaderScreen(val bookId: Int, val noteId: Int? = null) : Screen, Parc
             } else if (state.value.isLoading || state.value.text.isEmpty()) return@LaunchedEffect
             noteOpened = true
             screenModel.onEvent(ReaderEvent.OnSelectNote(note))
+        }
+        var searchTargetOpened by rememberSaveable(bookId, textItemIndex, pdfPage) {
+            mutableStateOf(false)
+        }
+        LaunchedEffect(textItemIndex, pdfPage, state.value) {
+            if (searchTargetOpened || noteId != null || state.value.book.id != bookId) return@LaunchedEffect
+            if (textItemIndex == null && pdfPage == null) return@LaunchedEffect
+            val book = state.value.book
+            when {
+                pdfPage != null -> {
+                    if (!book.filePath.endsWith(".pdf", true)) {
+                        searchTargetOpened = true
+                        return@LaunchedEffect
+                    }
+                    if (book.pdfOpenMode != PdfOpenMode.NATIVE_PDF) {
+                        screenModel.onEvent(
+                            ReaderEvent.OnSelectPdfMode(PdfOpenMode.NATIVE_PDF, persist = false)
+                        )
+                        return@LaunchedEffect
+                    }
+                    if (state.value.isPdfViewerLoading ||
+                        state.value.pdfPageCount <= 0 ||
+                        state.value.pdfViewerError != null
+                    ) return@LaunchedEffect
+                    searchTargetOpened = true
+                    screenModel.onEvent(ReaderEvent.OnSelectPdfSearchResult(pdfPage))
+                }
+
+                else -> {
+                    val target = textItemIndex ?: return@LaunchedEffect
+                    if (book.filePath.endsWith(".pdf", true) &&
+                        book.pdfOpenMode != PdfOpenMode.TEXT
+                    ) {
+                        screenModel.onEvent(
+                            ReaderEvent.OnSelectPdfMode(PdfOpenMode.TEXT, persist = false)
+                        )
+                        return@LaunchedEffect
+                    }
+                    if (state.value.isLoading ||
+                        state.value.text.isEmpty() ||
+                        book.pdfOpenMode == PdfOpenMode.NATIVE_PDF
+                    ) return@LaunchedEffect
+                    searchTargetOpened = true
+                    screenModel.onEvent(ReaderEvent.OnSelectTextSearchResult(target))
+                }
+            }
         }
         val settingsState = settingsModel.state.collectAsStateWithLifecycle()
 

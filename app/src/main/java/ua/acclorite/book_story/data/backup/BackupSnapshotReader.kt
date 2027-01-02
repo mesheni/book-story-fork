@@ -49,7 +49,9 @@ class BackupSnapshotReader @Inject constructor(
     }
 
     companion object {
-        val TABLES = listOf("BookEntity", "HistoryEntity", "CategoryEntity", "ColorPresetEntity", "ReadingSessionEntity", "NoteEntity", "BookmarkEntity")
+        // StudyCardEntity was added in 1.9.3; old backups without it restore as empty.
+        // BookSearchIndexEntity is a derived cache and intentionally not backed up.
+        val TABLES = listOf("BookEntity", "HistoryEntity", "CategoryEntity", "ColorPresetEntity", "ReadingSessionEntity", "NoteEntity", "BookmarkEntity", "StudyCardEntity")
         val EXCLUDED_PREFERENCE_KEYS = setOf(
             "backup_folder_uri",
             "update_last_check_millis"

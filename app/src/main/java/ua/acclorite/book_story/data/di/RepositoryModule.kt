@@ -34,6 +34,8 @@ import ua.acclorite.book_story.data.mapper.history.HistoryMapper
 import ua.acclorite.book_story.data.mapper.history.HistoryMapperImpl
 import ua.acclorite.book_story.data.mapper.note.NoteMapper
 import ua.acclorite.book_story.data.mapper.note.NoteMapperImpl
+import ua.acclorite.book_story.data.mapper.study.StudyCardMapper
+import ua.acclorite.book_story.data.mapper.study.StudyCardMapperImpl
 import ua.acclorite.book_story.data.parser.cover.CoverParser
 import ua.acclorite.book_story.data.parser.cover.CoverParserImpl
 import ua.acclorite.book_story.data.parser.file.FileParser
@@ -46,7 +48,9 @@ import ua.acclorite.book_story.data.repository.CategoryRepositoryImpl
 import ua.acclorite.book_story.data.repository.ColorPresetRepositoryImpl
 import ua.acclorite.book_story.data.repository.FileSystemRepositoryImpl
 import ua.acclorite.book_story.data.repository.HistoryRepositoryImpl
+import ua.acclorite.book_story.data.repository.LibrarySearchRepositoryImpl
 import ua.acclorite.book_story.data.repository.NoteRepositoryImpl
+import ua.acclorite.book_story.data.repository.StudyCardRepositoryImpl
 import ua.acclorite.book_story.data.repository.PermissionRepositoryImpl
 import ua.acclorite.book_story.data.repository.PdfPageTextRepositoryImpl
 import ua.acclorite.book_story.data.repository.PdfWordBoxRepositoryImpl
@@ -57,7 +61,9 @@ import ua.acclorite.book_story.domain.repository.CategoryRepository
 import ua.acclorite.book_story.domain.repository.ColorPresetRepository
 import ua.acclorite.book_story.domain.repository.FileSystemRepository
 import ua.acclorite.book_story.domain.repository.HistoryRepository
+import ua.acclorite.book_story.domain.repository.LibrarySearchRepository
 import ua.acclorite.book_story.domain.repository.NoteRepository
+import ua.acclorite.book_story.domain.repository.StudyCardRepository
 import ua.acclorite.book_story.domain.repository.PermissionRepository
 import ua.acclorite.book_story.domain.repository.PdfPageTextRepository
 import ua.acclorite.book_story.domain.repository.PdfWordBoxRepository
@@ -108,6 +114,24 @@ abstract class RepositoryModule {
     abstract fun bindBookmarkRepository(
         bookmarkRepositoryImpl: BookmarkRepositoryImpl
     ): BookmarkRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindStudyCardRepository(
+        studyCardRepositoryImpl: StudyCardRepositoryImpl
+    ): StudyCardRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindLibrarySearchRepository(
+        librarySearchRepositoryImpl: LibrarySearchRepositoryImpl
+    ): LibrarySearchRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindStudyCardMapper(
+        studyCardMapperImpl: StudyCardMapperImpl
+    ): StudyCardMapper
 
     @Binds
     @Singleton

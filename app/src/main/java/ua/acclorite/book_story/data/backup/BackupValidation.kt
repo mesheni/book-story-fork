@@ -6,7 +6,9 @@ fun validateBackupTables(
     tables: Map<String, List<Map<String, BackupValue>>>,
     schema: Map<String, Map<String, BackupColumn>>
 ) {
-    require(tables.keys == schema.keys) { "Backup table set does not match database" }
+    // Older backups may lack tables introduced later (e.g. StudyCardEntity in
+    // 1.9.3); they restore as empty tables. Unknown tables are still rejected.
+    require(tables.keys.all { it in schema.keys }) { "Backup table set does not match database" }
     tables.forEach { (table, rows) ->
         val columns = schema.getValue(table)
         val ids = mutableSetOf<Long>()

@@ -14,6 +14,8 @@ import ua.acclorite.book_story.data.local.dto.NoteEntity
 import ua.acclorite.book_story.domain.model.note.Note
 import ua.acclorite.book_story.domain.model.note.NoteRect
 import ua.acclorite.book_story.domain.model.note.NoteSegment
+import ua.acclorite.book_story.domain.model.note.decodeNoteTags
+import ua.acclorite.book_story.domain.model.note.encodeNoteTags
 import javax.inject.Inject
 
 interface NoteMapper {
@@ -39,7 +41,9 @@ class NoteMapperImpl @Inject constructor() : NoteMapper {
             segmentsJson = if (note.segments.isEmpty()) null else encodeSegments(note.segments),
             pageIndex = note.pageIndex,
             rectsJson = if (note.rects.isEmpty()) null else encodeRects(note.rects),
-            createdAt = note.createdAt
+            createdAt = note.createdAt,
+            tagsJson = if (note.tags.isEmpty()) null else encodeNoteTags(note.tags),
+            favorite = note.favorite
         )
     }
 
@@ -54,7 +58,9 @@ class NoteMapperImpl @Inject constructor() : NoteMapper {
             segments = decodeSegments(entity.segmentsJson),
             pageIndex = entity.pageIndex,
             rects = decodeRects(entity.rectsJson),
-            createdAt = entity.createdAt
+            createdAt = entity.createdAt,
+            tags = decodeNoteTags(entity.tagsJson),
+            favorite = entity.favorite == true
         )
     }
 

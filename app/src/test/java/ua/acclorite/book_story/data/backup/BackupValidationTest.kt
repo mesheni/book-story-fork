@@ -85,6 +85,41 @@ class BackupValidationTest {
         )
     }
 
+    @Test fun acceptsOldBackupMissingNewTablesAndNoteColumns() {
+        val schemaWithStudy = mapOf(
+            "BookEntity" to mapOf("id" to BackupColumn("INTEGER", true)),
+            "NoteEntity" to mapOf(
+                "id" to BackupColumn("INTEGER", true),
+                "bookId" to BackupColumn("INTEGER", true),
+                "tagsJson" to BackupColumn("TEXT", false),
+                "favorite" to BackupColumn("INTEGER", false)
+            ),
+            "StudyCardEntity" to mapOf(
+                "id" to BackupColumn("INTEGER", true),
+                "front" to BackupColumn("TEXT", true)
+            )
+        )
+        // v25 backup: only two tables and old NoteEntity rows without new columns.
+        validateBackupTables(
+            mapOf(
+                "BookEntity" to listOf(row(1)),
+                "NoteEntity" to listOf(row(2) + ("bookId" to BackupValue.Integer(1)))
+            ),
+            schemaWithStudy
+        )
+        // Unknown table is still rejected.
+        assertThrows(IllegalArgumentException::class.java) {
+            validateBackupTables(
+                mapOf(
+                    "BookEntity" to listOf(row(1)),
+                    "NoteEntity" to emptyList(),
+                    "UnknownEntity" to emptyList()
+                ),
+                schemaWithStudy
+            )
+        }
+    }
+
     @Test fun rejectsWrongValueTypesAndDuplicateIds() {
         assertThrows(IllegalArgumentException::class.java) {
             validateBackupTables(mapOf("BookEntity" to listOf(mapOf("id" to BackupValue.Text("1"))), "NoteEntity" to emptyList()), schema)

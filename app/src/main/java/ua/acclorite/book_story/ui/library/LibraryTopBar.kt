@@ -50,7 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ua.acclorite.book_story.R
 import ua.acclorite.book_story.domain.model.library.Category
 import ua.acclorite.book_story.presentation.library.LibraryEvent
-import ua.acclorite.book_story.presentation.library.LibraryNotesModel
+import ua.acclorite.book_story.presentation.notes.NotesScreen
 import ua.acclorite.book_story.presentation.reader.ReaderScreen
 import ua.acclorite.book_story.presentation.history.HistoryScreen
 import ua.acclorite.book_story.presentation.library.model.SelectableBook
@@ -90,17 +90,7 @@ fun LibraryTopBar(
     showDeleteDialog: (LibraryEvent.OnShowDeleteDialog) -> Unit,
     showFilterBottomSheet: (LibraryEvent.OnShowFilterBottomSheet) -> Unit
 ) {
-    var showNotes by rememberSaveable { mutableStateOf(false) }
-    val notesModel = hiltViewModel<LibraryNotesModel>()
-    val allNotes by notesModel.notes.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
-    if (showNotes) {
-        LibraryNotesDialog(allNotes, books.map { it.data }, dismiss = { showNotes = false }) { note ->
-            showNotes = false
-            HistoryScreen.insertHistoryChannel.trySend(note.bookId)
-            navigator.push(ReaderScreen(note.bookId, note.id))
-        }
-    }
     val defaultCategory = stringResource(id = R.string.default_tab)
     val categoriesWithBooks = remember(
         books,
@@ -182,7 +172,7 @@ fun LibraryTopBar(
                         icon = Icons.AutoMirrored.Filled.Notes,
                         contentDescription = R.string.library_notes,
                         disableOnClick = false,
-                    ) { showNotes = true }
+                    ) { navigator.push(NotesScreen) }
                     IconButton(
                         icon = Icons.Default.Search,
                         contentDescription = R.string.search_content_desc,
@@ -229,6 +219,13 @@ fun LibraryTopBar(
                     )
                 },
                 contentActions = {
+                    IconButton(
+                        icon = Icons.Default.Search,
+                        contentDescription = R.string.library_search_in_books,
+                        disableOnClick = false,
+                    ) {
+                        navigator.push(ua.acclorite.book_story.presentation.search.LibrarySearchScreen(initialQuery = searchQuery))
+                    }
                     NavigatorIconButton()
                 },
             ),

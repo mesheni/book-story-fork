@@ -30,5 +30,7 @@ data class NoteEntity(
     val segmentsJson: String? = null,
     val pageIndex: Int? = null,
     val rectsJson: String? = null,
-    val createdAt: Long
+    val createdAt: Long,
+    val tagsJson: String? = null,
+    val favorite: Boolean? = null
 )

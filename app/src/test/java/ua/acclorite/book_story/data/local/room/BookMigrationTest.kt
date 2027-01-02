@@ -138,11 +138,101 @@ class BookMigrationTest {
         assertEquals("TEXT", activityField.getValue("affinity").jsonPrimitive.content)
         assertTrue(activityField["notNull"]?.jsonPrimitive?.content != "true")
 
+        val v26 = schemaJson(26)
+        assertEquals(26, v26.getValue("version").jsonPrimitive.int)
+        val v26Entities = v26.getValue("entities").jsonArray.associate {
+            val entity = it.jsonObject
+            entity.getValue("tableName").jsonPrimitive.content to entity
+        }
+        val noteFields = v26Entities.getValue("NoteEntity").getValue("fields").jsonArray
+            .map { it.jsonObject.getValue("columnName").jsonPrimitive.content }
+        assertTrue("tagsJson" in noteFields)
+        assertTrue("favorite" in noteFields)
+        assertTrue("StudyCardEntity" in v26Entities)
+        assertTrue("BookSearchIndexEntity" in v26Entities)
+
         val migrations = DatabaseHelper.MANUAL_MIGRATIONS
         assertTrue(migrations.any { it.startVersion == 21 && it.endVersion == 22 })
         assertTrue(migrations.any { it.startVersion == 22 && it.endVersion == 23 })
         assertTrue(migrations.any { it.startVersion == 23 && it.endVersion == 24 })
         assertTrue(migrations.any { it.startVersion == 24 && it.endVersion == 25 })
+        assertTrue(migrations.any { it.startVersion == 25 && it.endVersion == 26 })
+    }
+
+    @Test
+    fun migration25To26AddsNoteMetadataAndStudySearchTables() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute(createV22NoteEntity)
+                statement.execute(
+                    """
+                    INSERT INTO NoteEntity
+                        (bookId, selectedText, note, color, chapterIndex, createdAt)
+                    VALUES
+                        (1, 'Цитата', 'Заметка', 1, 2, 1000)
+                    """.trimIndent()
+                )
+            }
+
+            DatabaseHelper.applyMigration25To26 { sql ->
+                connection.createStatement().use { it.execute(sql) }
+            }
+
+            connection.createStatement().use { statement ->
+                statement.executeQuery(
+                    "SELECT selectedText, tagsJson, favorite FROM NoteEntity WHERE bookId = 1"
+                ).use { cursor ->
+                    assertTrue(cursor.next())
+                    assertEquals("Цитата", cursor.getString("selectedText"))
+                    assertNull(cursor.getString("tagsJson"))
+                    assertNull(cursor.getObject("favorite"))
+                    assertFalse(cursor.next())
+                }
+                statement.execute(
+                    "UPDATE NoteEntity SET tagsJson = '[\"важное\"]', favorite = 1 WHERE bookId = 1"
+                )
+                statement.executeQuery(
+                    "SELECT tagsJson, favorite FROM NoteEntity WHERE bookId = 1"
+                ).use { cursor ->
+                    assertTrue(cursor.next())
+                    assertEquals("[\"важное\"]", cursor.getString("tagsJson"))
+                    assertEquals(1, cursor.getInt("favorite"))
+                }
+                statement.execute(
+                    """
+                    INSERT INTO StudyCardEntity
+                        (kind, bookId, noteId, front, back, context, createdAt, updatedAt, reviewCount, knownCount)
+                    VALUES
+                        ('FLASHCARD', 1, 1, 'Вопрос', 'Ответ', 'Цитата', 1000, 1000, 0, 0)
+                    """.trimIndent()
+                )
+                statement.executeQuery(
+                    "SELECT front, back, context FROM StudyCardEntity WHERE bookId = 1"
+                ).use { cursor ->
+                    assertTrue(cursor.next())
+                    assertEquals("Вопрос", cursor.getString("front"))
+                    assertEquals("Ответ", cursor.getString("back"))
+                    assertEquals("Цитата", cursor.getString("context"))
+                }
+                statement.execute(
+                    """
+                    INSERT INTO BookSearchIndexEntity
+                        (bookId, locationType, locationValue, text, normalizedText, signature)
+                    VALUES
+                        (1, 'TEXT', 3, 'Цитата', 'цитата', 'sig')
+                    """.trimIndent()
+                )
+                statement.executeQuery(
+                    "SELECT text, normalizedText FROM BookSearchIndexEntity WHERE bookId = 1"
+                ).use { cursor ->
+                    assertTrue(cursor.next())
+                    assertEquals("Цитата", cursor.getString("text"))
+                    assertEquals("цитата", cursor.getString("normalizedText"))
+                }
+                assertTrue(hasIndex(statement, "StudyCardEntity", "index_StudyCardEntity_bookId"))
+                assertTrue(hasIndex(statement, "BookSearchIndexEntity", "index_BookSearchIndexEntity_bookId"))
+            }
+        }
     }
 
     @Test

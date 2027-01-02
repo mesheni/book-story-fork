@@ -118,6 +118,8 @@ class BookRepositoryImpl @Inject constructor(
                 database.pdfPageTextDao.deletePagesForBook(book.id)
                 database.noteDao.deleteNotesForBook(book.id)
                 database.bookmarkDao.deleteBookmarksForBook(book.id)
+                database.studyCardDao.deleteCardsForBook(book.id)
+                database.bookSearchIndexDao.deleteForBook(book.id)
             }
             book.sourceUri?.let { sourceUri ->
                 snapshots.withLock {

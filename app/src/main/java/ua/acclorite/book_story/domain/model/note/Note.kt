@@ -41,7 +41,9 @@ data class Note(
     val segments: List<NoteSegment> = emptyList(),
     val pageIndex: Int? = null,
     val rects: List<NoteRect> = emptyList(),
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    val tags: List<String> = emptyList(),
+    val favorite: Boolean = false
 ) {
     val anchoredToText: Boolean get() = segments.isNotEmpty()
     val anchoredToPdf: Boolean get() = pageIndex != null && rects.isNotEmpty()

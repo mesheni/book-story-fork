@@ -36,6 +36,8 @@ import ua.acclorite.book_story.data.settings.model.Setting
 import ua.acclorite.book_story.domain.model.home.HomeBlock
 import ua.acclorite.book_story.domain.model.home.normalizeHomeBlockOrder
 import ua.acclorite.book_story.domain.model.library.LibraryGrouping
+import ua.acclorite.book_story.domain.model.note.decodeNoteColorNames
+import ua.acclorite.book_story.domain.model.note.encodeNoteColorNames
 import ua.acclorite.book_story.domain.model.reader.ReaderProfile
 import ua.acclorite.book_story.domain.model.reader.TouchZoneAction
 import ua.acclorite.book_story.domain.model.speech.DEFAULT_TTS_SPEED
@@ -438,6 +440,12 @@ class SettingsManager @Inject constructor(
     )
     val libraryShowCategoryTabs = setting<Boolean, Boolean>(
         key = booleanPreferencesKey("library_show_category_tabs"), default = true
+    )
+    val noteColorNames = setting<Map<Int, String>, String>(
+        key = stringPreferencesKey("note_color_names"),
+        default = emptyMap(),
+        serialize = { encodeNoteColorNames(it) },
+        deserialize = { decodeNoteColorNames(it) }
     )
     val libraryShowDefaultTab = setting<Boolean, Boolean>(
         key = booleanPreferencesKey("library_show_default_tab"), default = false

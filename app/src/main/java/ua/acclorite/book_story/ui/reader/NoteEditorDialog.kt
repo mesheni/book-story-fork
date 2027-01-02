@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,8 +40,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ua.acclorite.book_story.R
 import ua.acclorite.book_story.domain.model.note.Note
+import ua.acclorite.book_story.domain.model.note.formatNoteTags
+import ua.acclorite.book_story.domain.model.note.parseNoteTags
 import ua.acclorite.book_story.presentation.reader.ReaderEvent
 import ua.acclorite.book_story.ui.common.components.common.StyledText
+import ua.acclorite.book_story.ui.common.helpers.LocalSettings
+import ua.acclorite.book_story.ui.notes.noteColorLabel
 
 /**
  * Create/edit dialog for a note: read-only quote, an optional comment
@@ -53,14 +58,21 @@ fun NoteEditorDialog(
     deleteNote: (ReaderEvent.OnDeleteNote) -> Unit,
     dismiss: (ReaderEvent.OnDismissNoteEditor) -> Unit
 ) {
+    val settings = LocalSettings.current
+    val colorNames = settings.noteColorNames.value
     var comment by remember(note.id) { mutableStateOf(note.note) }
     var color by remember(note.id) { mutableStateOf(note.color) }
+    var tagsText by remember(note.id) { mutableStateOf(formatNoteTags(note.tags)) }
+    var favorite by remember(note.id) { mutableStateOf(note.favorite) }
 
     AlertDialog(
         onDismissRequest = { dismiss(ReaderEvent.OnDismissNoteEditor) },
         title = { Text(stringResource(R.string.note_title)) },
         text = {
             Column(
+                modifier = Modifier
+                    .heightIn(max = 480.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 StyledText(
@@ -100,6 +112,12 @@ fun NoteEditorDialog(
                         ) {}
                     }
                 }
+                StyledText(
+                    text = noteColorLabel(color, colorNames),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                )
 
                 OutlinedTextField(
                     value = comment,
@@ -111,6 +129,27 @@ fun NoteEditorDialog(
                     minLines = 2,
                     maxLines = 5
                 )
+                OutlinedTextField(
+                    value = tagsText,
+                    onValueChange = { tagsText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.notes_tags_label)) },
+                    placeholder = { Text(stringResource(R.string.notes_tags_hint)) },
+                    singleLine = true
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.notes_favorite),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = favorite,
+                        onCheckedChange = { favorite = it }
+                    )
+                }
             }
         },
         confirmButton = {
@@ -118,7 +157,12 @@ fun NoteEditorDialog(
                 onClick = {
                     saveNote(
                         ReaderEvent.OnSaveNote(
-                            note.copy(note = comment.trim(), color = color)
+                            note.copy(
+                                note = comment.trim(),
+                                color = color,
+                                tags = parseNoteTags(tagsText),
+                                favorite = favorite
+                            )
                         )
                     )
                 }
